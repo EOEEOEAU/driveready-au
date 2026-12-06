@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BookOpen,
   CarFront,
   Crown,
   Gauge,
@@ -152,8 +153,20 @@ export function AppNav() {
             </nav>
           )}
 
-          {/* Right Auth Pill + Plans Link */}
+          {/* Right Auth Pill + Guide & Plans Links */}
           <div className="flex items-center gap-2">
+            <Link
+              href="/guide"
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                pathname.startsWith("/guide")
+                  ? "border-lplate bg-lplate/20 text-lplate"
+                  : "border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-500 hover:text-white"
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Guide</span>
+            </Link>
+
             <Link
               href={isTrainer ? "/pricing?tab=trainer" : "/pricing"}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${

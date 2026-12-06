@@ -17,7 +17,7 @@ import {
 } from "@/lib/googleAuth";
 import { Button } from "@/components/ui/Button";
 
-const PUBLIC_PATHS = ["/login", "/pricing"];
+const PUBLIC_PATHS = ["/login", "/pricing", "/guide"];
 
 function formatCountdown(totalSec: number): string {
   const safe = Math.max(0, totalSec);

@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  BookOpen,
   CheckCircle2,
   Crown,
   ExternalLink,
@@ -171,14 +172,21 @@ function LoginContent() {
         </div>
       </div>
 
-      {/* Public Subscription & Redeem Link */}
-      <div className="text-center">
+      {/* Public Onboarding Guide & Subscription Links */}
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-center">
+        <Link
+          href="/guide"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-200 hover:text-lplate hover:underline"
+        >
+          <BookOpen className="h-3.5 w-3.5 text-lplate" />
+          Onboarding Guide (EN / 繁體中文)
+        </Link>
         <Link
           href="/pricing"
           className="inline-flex items-center gap-1.5 text-xs font-bold text-lplate hover:underline"
         >
           <Crown className="h-3.5 w-3.5" />
-          View Subscription Order Cart &amp; Redeem Code →
+          Subscription Cart &amp; Redeem Code →
         </Link>
       </div>
     </div>
