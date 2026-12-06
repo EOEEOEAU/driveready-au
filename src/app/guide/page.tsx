@@ -16,6 +16,7 @@ import {
   KeyRound,
   Languages,
   LogIn,
+  PlayCircle,
   ShieldCheck,
   Sprout,
   Users,
@@ -32,6 +33,13 @@ interface GuideCopy {
   downloadBig5: string;
   downloadZhUtf8: string;
   downloadEn: string;
+  demoSectionTitle: string;
+  demoSectionSubtitle: string;
+  studentDemoTitle: string;
+  studentDemoDesc: string;
+  trainerDemoTitle: string;
+  trainerDemoDesc: string;
+  downloadVideoLabel: string;
   sec1Title: string;
   sec1Items: { label: string; desc: string }[];
   sec2Title: string;
@@ -62,6 +70,16 @@ const COPY: Record<GuideLang, GuideCopy> = {
     downloadBig5: "Download 繁體中文 Big5 (.txt)",
     downloadZhUtf8: "Download 繁體中文 UTF-8 (.md)",
     downloadEn: "Download English (.md)",
+    demoSectionTitle: "Interactive User Demonstration Videos (1080p HD)",
+    demoSectionSubtitle:
+      "Watch our narrated walkthroughs for Australian Learner Drivers and Accredited Driving Trainers.",
+    studentDemoTitle: "Student User Demo (1:22 · HD)",
+    studentDemoDesc:
+      "Human check, Google Sign-In, 4-Step Path (AI Study Plan, 214 Theory Pool, 2D Cockpit Sim & Head Cam, Mock Exam) & Apple Pay renewal control.",
+    trainerDemoTitle: "Driving Trainer User Demo (1:22 · HD)",
+    trainerDemoDesc:
+      "Auto-routed Trainer login, Student Roster & Invite Links, Allocate 2D Sim toggle, Lesson Booking Approvals, CSV Logbook Export & Apple Pay plans.",
+    downloadVideoLabel: "Download MP4",
     sec1Title: "1. Before You Begin",
     sec1Items: [
       {
@@ -181,6 +199,16 @@ const COPY: Record<GuideLang, GuideCopy> = {
     downloadBig5: "下載 繁體中文 Big5 (.txt)",
     downloadZhUtf8: "下載 繁體中文 UTF-8 (.md)",
     downloadEn: "下載 英文版 (.md)",
+    demoSectionTitle: "學員及駕駛教練系統操作示範影片（1080p 高清）",
+    demoSectionSubtitle:
+      "立即觀看附語音旁白與字幕的完整操作示範，快速掌握學員四步考牌流程及教練管理後台。",
+    studentDemoTitle: "學員操作示範影片（1:22 · 1080p）",
+    studentDemoDesc:
+      "涵蓋真人驗證、Google 登入、四步學習路徑（AI 學習計劃、214 題題庫、2D 駕駛模擬與 Head Cam、模擬考）及 Apple Pay 續期管理。",
+    trainerDemoTitle: "駕駛教練操作示範影片（1:22 · 1080p）",
+    trainerDemoDesc:
+      "涵蓋教練電郵自動分流登入、學員名冊與邀請連結、分配 2D 模擬器、一鍵審批課堂、CSV 教學紀錄冊匯出及 Apple Pay 訂閱方案。",
+    downloadVideoLabel: "下載 MP4 影片",
     sec1Title: "一、使用前準備（系統需求）",
     sec1Items: [
       {
@@ -384,6 +412,91 @@ function GuideContent() {
           </div>
         </div>
       </div>
+
+      {/* Demonstration Videos Section */}
+      <section className="rounded-2xl border border-slate-800 bg-road-card p-6">
+        <div className="flex items-center gap-2">
+          <PlayCircle className="h-5 w-5 text-lplate" />
+          <h2 className="text-lg font-black text-white">
+            {t.demoSectionTitle}
+          </h2>
+        </div>
+        <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+          {t.demoSectionSubtitle}
+        </p>
+
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          {/* Student Demo Video */}
+          <div className="flex flex-col justify-between rounded-xl border border-lplate/40 bg-slate-950/80 p-4">
+            <div>
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-black text-lplate">
+                  <GraduationCap className="h-4 w-4" />
+                  {t.studentDemoTitle}
+                </span>
+                <a
+                  href="/demos/DriveReady-AU-Student-Demo.mp4"
+                  download="DriveReady-AU-Student-Demo.mp4"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:border-lplate hover:text-lplate"
+                >
+                  <Download className="h-3 w-3" />
+                  {t.downloadVideoLabel}
+                </a>
+              </div>
+              <video
+                controls
+                playsInline
+                preload="metadata"
+                poster="/demos/student-poster.png"
+                className="aspect-video w-full rounded-xl border border-slate-800 bg-black"
+              >
+                <source
+                  src="/demos/DriveReady-AU-Student-Demo.mp4"
+                  type="video/mp4"
+                />
+              </video>
+              <p className="mt-2.5 text-xs leading-relaxed text-slate-300">
+                {t.studentDemoDesc}
+              </p>
+            </div>
+          </div>
+
+          {/* Driving Trainer Demo Video */}
+          <div className="flex flex-col justify-between rounded-xl border border-highway/50 bg-slate-950/80 p-4">
+            <div>
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-black text-green-400">
+                  <Users className="h-4 w-4" />
+                  {t.trainerDemoTitle}
+                </span>
+                <a
+                  href="/demos/DriveReady-AU-Trainer-Demo.mp4"
+                  download="DriveReady-AU-Trainer-Demo.mp4"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:border-highway hover:text-green-300"
+                >
+                  <Download className="h-3 w-3" />
+                  {t.downloadVideoLabel}
+                </a>
+              </div>
+              <video
+                controls
+                playsInline
+                preload="metadata"
+                poster="/demos/trainer-poster.png"
+                className="aspect-video w-full rounded-xl border border-slate-800 bg-black"
+              >
+                <source
+                  src="/demos/DriveReady-AU-Trainer-Demo.mp4"
+                  type="video/mp4"
+                />
+              </video>
+              <p className="mt-2.5 text-xs leading-relaxed text-slate-300">
+                {t.trainerDemoDesc}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Section 1: Before You Begin */}
       <section className="rounded-2xl border border-slate-800 bg-road-card p-6">
