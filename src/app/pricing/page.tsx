@@ -5,16 +5,16 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
-  BookOpen,
-  CarFront,
   CheckCircle2,
   Clock,
   Crown,
   GraduationCap,
-  Lock,
+  KeyRound,
+  Receipt,
   ShieldCheck,
+  ShoppingCart,
   Sparkles,
-  Sprout,
+  Trash2,
   Users,
 } from "lucide-react";
 import { AU_STATE_LIST } from "@/data/states";
@@ -23,8 +23,92 @@ import {
   DEFAULT_LOCAL_STATE,
   driveReadyRepo,
   LocalDriveReadyState,
+  SubscriptionCartItem,
+  SubscriptionOrder,
 } from "@/lib/storage";
 import { Button } from "@/components/ui/Button";
+
+const STUDENT_PLANS: Array<
+  SubscriptionCartItem & {
+    badge: string;
+    highlight?: boolean;
+    desc: string;
+    features: string[];
+  }
+> = [
+  {
+    planId: "stu-monthly",
+    role: "student",
+    name: "Student Monthly Pro",
+    priceAud: 9.99,
+    billingCycle: "per month",
+    badge: "FLEXIBLE MONTHLY",
+    desc: "Unlimited access to every AU theory question, official mock exam, AI study plan & 2D cockpit simulator.",
+    features: [
+      `Unlimited ${SEED_QUESTIONS.length}+ AU Theory Pool & Mocks`,
+      "Unlimited 2D Windscreen Driving Sim & Turns",
+      "Unlimited Hazard Perception Test (HPT)",
+      "Webcam Head-Cam Mirror & Blind-Spot Sensor",
+    ],
+  },
+  {
+    planId: "stu-3month",
+    role: "student",
+    name: "Test-Ready 3-Month Pass",
+    priceAud: 24.99,
+    billingCycle: "for 3 months",
+    badge: "BEST VALUE · SAVE 17%",
+    highlight: true,
+    desc: "Built to carry learners from zero knowledge all the way through passing their Theory & Practical test.",
+    features: [
+      "Everything in Student Monthly Pro",
+      "All 10 Scenario Practice Pools + Red Flag Vault",
+      "Full 4-Checkpoint PDA Road Mock + HPT",
+      "Trainer Invite Link & Progress Sharing",
+    ],
+  },
+];
+
+const TRAINER_PLANS: Array<
+  SubscriptionCartItem & {
+    badge: string;
+    highlight?: boolean;
+    desc: string;
+    features: string[];
+  }
+> = [
+  {
+    planId: "trn-solo",
+    role: "trainer",
+    name: "Solo Instructor Pro",
+    priceAud: 29,
+    billingCycle: "per month",
+    badge: "MOST POPULAR FOR TRAINERS",
+    highlight: true,
+    desc: "Manage unlimited students, bookings, official logbook CSV exports, and allocate 2D Sim access.",
+    features: [
+      "Unlimited Student Roster & Invite Links",
+      "Allocate Unlimited 2D Sim to Students",
+      "Lesson Bookings, Approvals & Payment Tracking",
+      "Official Logbook Sign-Off + CSV Export",
+    ],
+  },
+  {
+    planId: "trn-school",
+    role: "trainer",
+    name: "Driving School Team",
+    priceAud: 79,
+    billingCycle: "per month",
+    badge: "UP TO 10 INSTRUCTORS",
+    desc: "Built for Australian driving schools managing multiple accredited instructors and learners.",
+    features: [
+      "Everything in Solo Instructor Pro",
+      "Up to 10 Accredited Instructor Seats",
+      "Unlimited Student 2D Sim & Theory Allocations",
+      "Priority AI Study Plan & School Support",
+    ],
+  },
+];
 
 function PricingContent() {
   const searchParams = useSearchParams();
@@ -35,102 +119,136 @@ function PricingContent() {
   const [appState, setAppState] =
     useState<LocalDriveReadyState>(DEFAULT_LOCAL_STATE);
   const [mounted, setMounted] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+
+  // Order cart checkout fields
+  const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [paymentMethod, setPaymentMethod] =
+    useState<SubscriptionOrder["paymentMethod"]>("PayID / Bank Transfer");
+  const [orderNotes, setOrderNotes] = useState("");
+  const [orderFeedback, setOrderFeedback] = useState<string | null>(null);
+
+  // Redeem code input
+  const [redeemInput, setRedeemInput] = useState("");
+  const [redeemFeedback, setRedeemFeedback] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     const loaded = driveReadyRepo.getState();
     setAppState(loaded);
-    if (
-      !searchParams.get("tab") &&
-      loaded.authUser?.role === "trainer"
-    ) {
-      setTab("trainer");
+    if (loaded.authUser) {
+      setCustomerName(loaded.authUser.name);
+      setCustomerEmail(loaded.authUser.email);
+      if (!searchParams.get("tab") && loaded.authUser.role === "trainer") {
+        setTab("trainer");
+      }
     }
     setMounted(true);
   }, [searchParams]);
 
   const isSignedIn = mounted && appState.authUser !== null;
+  const cart = appState.subscriptionCart;
+  const cartTotal = cart.reduce((sum, item) => sum + item.priceAud, 0);
+  const activePlans = tab === "student" ? STUDENT_PLANS : TRAINER_PLANS;
 
-  const handleChooseStudentPlan = () => {
-    setToast(
-      "Paid subscriptions are currently blocked (Coming Soon). Trial users get 5 minutes every 60 minutes across all functions."
+  const handleAddToCart = (plan: SubscriptionCartItem) => {
+    const next = driveReadyRepo.addToSubscriptionCart({
+      planId: plan.planId,
+      role: plan.role,
+      name: plan.name,
+      priceAud: plan.priceAud,
+      billingCycle: plan.billingCycle,
+    });
+    setAppState(next);
+    setOrderFeedback(`Added "${plan.name}" to your order cart.`);
+  };
+
+  const handleSubmitOrder = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = driveReadyRepo.submitSubscriptionOrder({
+      customerName,
+      customerEmail,
+      paymentMethod,
+      notes: orderNotes,
+    });
+    if (!res.ok) {
+      setOrderFeedback(res.error ?? "Unable to submit order.");
+      return;
+    }
+    setAppState(res.state);
+    setOrderNotes("");
+    setOrderFeedback(
+      `Order ${res.order?.id} submitted (Pending Confirmation). Full access stays locked until payment confirmation or redeem code activation.`
     );
   };
 
-  const handleChooseTrainerPlan = () => {
-    setToast(
-      "Trainer subscriptions are currently blocked (Coming Soon). Trial users get 5 minutes every 60 minutes across all functions."
-    );
+  const handleRedeem = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = driveReadyRepo.redeemAccessCode(redeemInput);
+    if (!res.ok) {
+      setRedeemFeedback({ ok: false, text: res.error ?? "Invalid code." });
+      return;
+    }
+    setAppState(res.state);
+    setRedeemInput("");
+    setRedeemFeedback({
+      ok: true,
+      text: `✓ Code accepted! ${res.redeemed?.label} is now unlocked across all functions.`,
+    });
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 py-4">
-      {/* Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-800 bg-road-card p-6 text-center sm:p-10">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-lplate/40 bg-lplate/15 px-3.5 py-1 text-[11px] font-black uppercase tracking-wider text-lplate">
+    <div className="mx-auto max-w-5xl space-y-6 py-4">
+      {/* Compact Hero */}
+      <section className="rounded-3xl border border-slate-800 bg-road-card p-6 text-center sm:p-8">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-lplate/40 bg-lplate/15 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-lplate">
           <Sparkles className="h-3.5 w-3.5" />
-          All 8 Australian States · 5-Min Free Trial Included
+          5-Min Free Trial (Every 60 Mins) · Order Cart &amp; Redeem Code
         </span>
-        <h1 className="mx-auto mt-3 max-w-3xl text-3xl font-black tracking-tight text-white sm:text-4xl">
-          Full AU Theory Test Pool &amp; 2D Windscreen Driving Simulator
+        <h1 className="mx-auto mt-3 max-w-3xl text-2xl font-black tracking-tight text-white sm:text-3xl">
+          DriveReady AU Subscriptions — Full Theory Pool &amp; 2D Simulation
         </h1>
-        <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-slate-300">
-          Use all features in our{" "}
-          <strong className="text-lplate">5-minute free trial</strong> (refreshes
-          after a <strong className="text-white">60-minute wait</strong>) across{" "}
-          {SEED_QUESTIONS.length}+ road-rule scenarios, AI Study Plans, and our
-          curving 2D cockpit simulator. Paid subscriptions are currently locked
-          (Coming Soon).
+        <p className="mx-auto mt-2 max-w-2xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+          Enjoy all functions free for <strong>5 minutes every 60 minutes</strong>{" "}
+          in Trial Mode. To unlock unlimited access, add a plan to your{" "}
+          <strong className="text-lplate">Order Cart</strong> for confirmation or
+          enter your <strong className="text-green-300">Redeem Code</strong>{" "}
+          below.
         </p>
 
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           {!isSignedIn ? (
-            <>
-              <Link href="/login?mode=signup&role=student">
-                <Button variant="primary" size="lg">
-                  Start 5-Min Free Student Trial
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <Link href="/login?mode=signup&role=trainer">
-                <Button variant="success" size="lg">
-                  <Users className="h-4 w-4" />
-                  Trainer 5-Min Trial
-                </Button>
-              </Link>
-            </>
+            <Link href="/login?mode=signup">
+              <Button variant="primary" size="sm">
+                Start 5-Min Free Trial
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
           ) : (
             <Link
               href={appState.authUser?.role === "trainer" ? "/trainer" : "/"}
             >
-              <Button variant="secondary" size="lg">
-                Return to My Dashboard →
+              <Button variant="secondary" size="sm">
+                Back to Dashboard →
               </Button>
             </Link>
           )}
-        </div>
-
-        {/* 8 AU States Badges */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-1.5">
-          {AU_STATE_LIST.map((st) => (
-            <span
-              key={st.code}
-              className="rounded-lg border border-slate-800 bg-slate-900/90 px-2.5 py-1 font-mono text-[10px] font-bold text-slate-300"
-            >
-              {st.code}
-            </span>
-          ))}
+          <div className="flex flex-wrap gap-1">
+            {AU_STATE_LIST.map((st) => (
+              <span
+                key={st.code}
+                className="rounded border border-slate-800 bg-slate-900 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-400"
+              >
+                {st.code}
+              </span>
+            ))}
+          </div>
         </div>
       </section>
 
-      {toast && (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-highway/60 bg-highway/20 px-4 py-3 text-xs font-bold text-green-300">
-          <CheckCircle2 className="h-4 w-4" />
-          {toast}
-        </div>
-      )}
-
-      {/* Plan Role Switcher: Student vs Driving Trainer */}
+      {/* Role Switcher */}
       <div className="mx-auto grid max-w-md grid-cols-2 gap-2 rounded-2xl border border-slate-800 bg-road-card p-1.5">
         <button
           type="button"
@@ -158,360 +276,294 @@ function PricingContent() {
         </button>
       </div>
 
-      {/* STUDENT SUBSCRIPTION TIERS */}
-      {tab === "student" ? (
-        <section className="grid grid-cols-1 gap-5 md:grid-cols-3">
-          {/* Free 5-Min Trial */}
-          <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-road-card p-6">
-            <div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-300">
-                <Clock className="h-3 w-3" /> 5-MIN FREE TRIAL
-              </span>
-              <h2 className="mt-3 text-lg font-black text-white">
-                Starter Trial
-              </h2>
-              <p className="mt-1 font-mono text-3xl font-black text-white">
-                $0
-                <span className="text-xs font-normal text-slate-400">
-                  {" "}
-                  / 5 mins
+      {/* Plan Cards */}
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {activePlans.map((plan) => {
+          const inCart = cart.some((c) => c.planId === plan.planId);
+          return (
+            <div
+              key={plan.planId}
+              className={`flex flex-col justify-between rounded-2xl border-2 p-6 ${
+                plan.highlight
+                  ? tab === "trainer"
+                    ? "border-highway bg-highway/10"
+                    : "border-lplate bg-lplate/10"
+                  : "border-slate-800 bg-road-card"
+              }`}
+            >
+              <div>
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-0.5 font-mono text-[10px] font-black text-lplate">
+                  {plan.highlight && <Crown className="h-3 w-3" />}
+                  {plan.badge}
                 </span>
-              </p>
-              <p className="mt-2 text-xs text-slate-400">
-                Test the full Theory Pool and 2D Cockpit Simulator free for 5
-                minutes before subscribing.
-              </p>
-              <ul className="mt-4 space-y-2 text-xs text-slate-300">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                  5 mins Full Theory Test &amp; Scenario Pool
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                  5 mins 2D Cockpit Sim &amp; Head Cam
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                  Zero-Knowledge AI Study Plan
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                  Accept Trainer Invite Link
-                </li>
-              </ul>
-            </div>
-            <div className="mt-6">
-              <Link href={isSignedIn ? "/" : "/login?mode=signup&role=student"}>
-                <Button variant="secondary" className="w-full">
-                  {isSignedIn ? "Continue Trial" : "Sign Up Free"}
+                <h2 className="mt-2.5 text-lg font-black text-white">
+                  {plan.name}
+                </h2>
+                <p className="mt-1 font-mono text-3xl font-black text-white">
+                  A${plan.priceAud.toFixed(2)}
+                  <span className="ml-1 text-xs font-normal text-slate-400">
+                    {plan.billingCycle}
+                  </span>
+                </p>
+                <p className="mt-2 text-xs text-slate-300">{plan.desc}</p>
+                <ul className="mt-4 space-y-2 text-xs text-slate-200">
+                  {plan.features.map((f) => (
+                    <li key={f} className="flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 flex-shrink-0 text-green-400" />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-5">
+                <Button
+                  variant={inCart ? "secondary" : tab === "trainer" ? "success" : "primary"}
+                  className="w-full"
+                  onClick={() => handleAddToCart(plan)}
+                >
+                  <ShoppingCart className="h-4 w-4" />
+                  {inCart ? "Added to Order Cart ✓" : "Add to Order Cart"}
                 </Button>
-              </Link>
+              </div>
             </div>
+          );
+        })}
+      </section>
+
+      {/* Ordering Cart & Redeem Code Side-by-Side */}
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Left: Subscription Ordering Cart (Requires Confirmation Before Unlock!) */}
+        <div className="space-y-4 rounded-2xl border border-slate-800 bg-road-card p-5 lg:col-span-7">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <ShoppingCart className="h-5 w-5 text-lplate" />
+              <h2 className="text-base font-black text-white">
+                Subscription Order Cart ({cart.length})
+              </h2>
+            </div>
+            <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-black uppercase text-amber-300">
+              Manual Confirmation Required
+            </span>
           </div>
 
-          {/* Student Monthly Pro */}
-          <div className="flex flex-col justify-between rounded-2xl border border-slate-700 bg-road-card p-6">
-            <div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/20 px-2.5 py-0.5 font-mono text-[10px] font-black text-blue-300">
-                UNLIMITED ACCESS
-              </span>
-              <h2 className="mt-3 text-lg font-black text-white">
-                Student Monthly Pro
-              </h2>
-              <p className="mt-1 font-mono text-3xl font-black text-white">
-                $9.99
-                <span className="text-xs font-normal text-slate-400">
-                  {" "}
-                  /month
-                </span>
-              </p>
-              <p className="mt-2 text-xs text-slate-400">
-                Cancel anytime. Full unlimited access to every theory question,
-                mock exam &amp; 2D simulation.
-              </p>
-              <ul className="mt-4 space-y-2 text-xs text-slate-200">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-lplate" />
-                  Unlimited {SEED_QUESTIONS.length}+ AU Theory Pool &amp; Mocks
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-lplate" />
-                  Unlimited 2D Windscreen Driving Sim &amp; Turns
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-lplate" />
-                  Unlimited Australian Hazard Perception Test (HPT)
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-lplate" />
-                  Webcam Head-Cam Mirror &amp; Blind-Spot Sensor
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-lplate" />
-                  AI Study Plan &amp; Deep Rule Explanations
-                </li>
-              </ul>
+          {orderFeedback && (
+            <div className="rounded-xl border border-lplate/40 bg-lplate/10 px-3.5 py-2.5 text-xs font-bold text-lplate">
+              {orderFeedback}
             </div>
-            <div className="mt-6">
-              <Button
-                variant="secondary"
-                disabled
-                className="w-full cursor-not-allowed opacity-70"
-                onClick={handleChooseStudentPlan}
-              >
-                <Lock className="h-3.5 w-3.5" />
-                Subscription Blocked (Coming Soon)
-              </Button>
-            </div>
-          </div>
+          )}
 
-          {/* Test-Ready 3-Month Pass */}
-          <div className="flex flex-col justify-between rounded-2xl border-2 border-lplate bg-lplate/10 p-6 shadow-glowYellow">
-            <div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-lplate px-2.5 py-0.5 font-mono text-[10px] font-black text-slate-950">
-                <Crown className="h-3 w-3" /> BEST VALUE · SAVE 17%
-              </span>
-              <h2 className="mt-3 text-lg font-black text-white">
-                Test-Ready 3-Month Pass
-              </h2>
-              <p className="mt-1 font-mono text-3xl font-black text-white">
-                $24.99
-                <span className="text-xs font-normal text-slate-300">
-                  {" "}
-                  / 3 months
-                </span>
-              </p>
-              <p className="mt-2 text-xs text-slate-300">
-                Built to carry you from zero driving knowledge all the way to
-                passing your Learner &amp; PDA test.
-              </p>
-              <ul className="mt-4 space-y-2 text-xs text-slate-100">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                  Everything in Student Monthly Pro
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                  All 10 Scenario Practice Pools + Red Flag Vault
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                  Full 4-Checkpoint PDA Road Mock + HPT
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                  Trainer Link Progress Sync &amp; Session Booking
-                </li>
-              </ul>
-            </div>
-            <div className="mt-6">
-              <Button
-                variant="secondary"
-                disabled
-                className="w-full cursor-not-allowed opacity-70"
-                onClick={handleChooseStudentPlan}
-              >
-                <Lock className="h-4 w-4" />
-                Subscription Blocked (Coming Soon)
-              </Button>
-            </div>
-          </div>
-        </section>
-      ) : (
-        /* TRAINER SUBSCRIPTION TIERS */
-        <section className="grid grid-cols-1 gap-5 md:grid-cols-3">
-          {/* Trainer 5-Min Trial */}
-          <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-road-card p-6">
-            <div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-300">
-                <Clock className="h-3 w-3" /> 5-MIN FREE TRIAL
-              </span>
-              <h2 className="mt-3 text-lg font-black text-white">
-                Trainer Trial
-              </h2>
-              <p className="mt-1 font-mono text-3xl font-black text-white">
-                $0
-                <span className="text-xs font-normal text-slate-400">
-                  {" "}
-                  / 5 mins
-                </span>
-              </p>
-              <p className="mt-2 text-xs text-slate-400">
-                Explore the full Driving Trainer Portal, 2D Sim &amp; student
-                invite links free for 5 minutes.
-              </p>
-              <ul className="mt-4 space-y-2 text-xs text-slate-300">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                  5 mins Full Trainer Portal Trial
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                  Test Student Bookings &amp; Logbook CSV
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                  Preview 2D Cockpit Sim &amp; Theory Pool
-                </li>
-              </ul>
-            </div>
-            <div className="mt-6">
-              <Link
-                href={
-                  isSignedIn && appState.authUser?.role === "trainer"
-                    ? "/trainer"
-                    : "/login?mode=signup&role=trainer"
-                }
-              >
-                <Button variant="secondary" className="w-full">
-                  Start Trainer Trial
+          {cart.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-slate-700 bg-slate-900/50 p-5 text-center text-xs text-slate-400">
+              Your cart is empty. Click <strong>Add to Order Cart</strong> on
+              any Student or Trainer plan above.
+            </p>
+          ) : (
+            <>
+              <div className="space-y-2">
+                {cart.map((item) => (
+                  <div
+                    key={item.planId}
+                    className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/80 px-3.5 py-2.5 text-xs"
+                  >
+                    <div>
+                      <p className="font-bold text-white">{item.name}</p>
+                      <p className="text-[10px] uppercase text-slate-400">
+                        {item.role} · {item.billingCycle}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono font-black text-lplate">
+                        A${item.priceAud.toFixed(2)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAppState(
+                            driveReadyRepo.removeFromSubscriptionCart(
+                              item.planId
+                            )
+                          )
+                        }
+                        className="text-slate-500 hover:text-rose-400"
+                        aria-label="Remove item"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between border-t border-slate-800 pt-2 text-sm font-black text-white">
+                  <span>Order Total (AUD)</span>
+                  <span className="font-mono text-lplate">
+                    A${cartTotal.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
+              <form onSubmit={handleSubmitOrder} className="space-y-3 pt-1">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    required
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Full Name"
+                    className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder:text-slate-500"
+                  />
+                  <input
+                    type="email"
+                    required
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    placeholder="Email for Order Confirmation"
+                    className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder:text-slate-500"
+                  />
+                </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <select
+                    value={paymentMethod}
+                    onChange={(e) =>
+                      setPaymentMethod(
+                        e.target.value as SubscriptionOrder["paymentMethod"]
+                      )
+                    }
+                    className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-white"
+                  >
+                    <option value="PayID / Bank Transfer">
+                      PayID / Bank Transfer
+                    </option>
+                    <option value="Card Invoice Request">
+                      Card Invoice Request
+                    </option>
+                  </select>
+                  <input
+                    type="text"
+                    value={orderNotes}
+                    onChange={(e) => setOrderNotes(e.target.value)}
+                    placeholder="Notes (optional)"
+                    className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder:text-slate-500"
+                  />
+                </div>
+                <Button type="submit" variant="primary" className="w-full">
+                  <Receipt className="h-4 w-4" />
+                  Submit Order (Awaits Confirmation)
                 </Button>
-              </Link>
-            </div>
-          </div>
+                <p className="text-[11px] text-slate-400">
+                  Note: Submitting an order does not auto-unlock Pro features.
+                  Once your order is confirmed, you&apos;ll receive a Redeem
+                  Code to unlock full access immediately.
+                </p>
+              </form>
+            </>
+          )}
 
-          {/* Solo Instructor Pro */}
-          <div className="flex flex-col justify-between rounded-2xl border-2 border-highway bg-highway/10 p-6 shadow-glowGreen">
-            <div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-highway px-2.5 py-0.5 font-mono text-[10px] font-black text-white">
-                <ShieldCheck className="h-3 w-3" /> MOST POPULAR FOR TRAINERS
-              </span>
-              <h2 className="mt-3 text-lg font-black text-white">
-                Solo Instructor Pro
-              </h2>
-              <p className="mt-1 font-mono text-3xl font-black text-white">
-                $29
-                <span className="text-xs font-normal text-slate-300">
-                  {" "}
-                  /month
-                </span>
+          {/* Pending Orders Receipt List */}
+          {mounted && appState.subscriptionOrders.length > 0 && (
+            <div className="border-t border-slate-800 pt-3">
+              <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">
+                Your Submitted Orders
               </p>
-              <p className="mt-2 text-xs text-slate-300">
-                Everything an independent Australian driving instructor needs to
-                manage students and allocate 2D Sim access.
-              </p>
-              <ul className="mt-4 space-y-2 text-xs text-slate-100">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                  Unlimited Student Roster &amp; Invite Links
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                  Allocate Unlimited 2D Sim to Your Students
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                  Lesson Bookings, Approvals &amp; Payment Status
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                  Official Logbook Sign-Off + CSV Export
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                  Behaviour Logging &amp; Theory Task Allocation
-                </li>
-              </ul>
+              <div className="space-y-2">
+                {appState.subscriptionOrders.slice(0, 4).map((ord) => (
+                  <div
+                    key={ord.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <span className="font-mono font-black text-white">
+                        {ord.id}
+                      </span>
+                      <span className="ml-2 text-slate-400">
+                        {ord.items.map((i) => i.name).join(", ")}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-lplate">
+                        A${ord.totalAud.toFixed(2)}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-black uppercase text-amber-300">
+                        <Clock className="h-3 w-3" />
+                        Pending Confirmation
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="mt-6">
-              <Button
-                variant="secondary"
-                disabled
-                className="w-full cursor-not-allowed opacity-70"
-                onClick={handleChooseTrainerPlan}
-              >
-                <Lock className="h-3.5 w-3.5" />
-                Subscription Blocked (Coming Soon)
-              </Button>
-            </div>
-          </div>
-
-          {/* Driving School Team */}
-          <div className="flex flex-col justify-between rounded-2xl border border-slate-700 bg-road-card p-6">
-            <div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-lplate/15 px-2.5 py-0.5 font-mono text-[10px] font-black text-lplate">
-                UP TO 10 INSTRUCTORS
-              </span>
-              <h2 className="mt-3 text-lg font-black text-white">
-                Driving School Team
-              </h2>
-              <p className="mt-1 font-mono text-3xl font-black text-white">
-                $79
-                <span className="text-xs font-normal text-slate-400">
-                  {" "}
-                  /month
-                </span>
-              </p>
-              <p className="mt-2 text-xs text-slate-400">
-                Built for Australian driving schools managing multiple
-                instructors and high learner volumes.
-              </p>
-              <ul className="mt-4 space-y-2 text-xs text-slate-200">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-lplate" />
-                  Everything in Solo Instructor Pro
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-lplate" />
-                  Up to 10 Accredited Instructor Seats
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-lplate" />
-                  Unlimited Student 2D Sim &amp; Theory Allocations
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-lplate" />
-                  Priority AI Study Plan &amp; School Branding
-                </li>
-              </ul>
-            </div>
-            <div className="mt-6">
-              <Button
-                variant="secondary"
-                disabled
-                className="w-full cursor-not-allowed opacity-70"
-                onClick={handleChooseTrainerPlan}
-              >
-                <Lock className="h-3.5 w-3.5" />
-                Subscription Blocked (Coming Soon)
-              </Button>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Feature Highlights Strip */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-800 bg-road-card p-5">
-          <BookOpen className="h-5 w-5 text-lplate" />
-          <h3 className="mt-2.5 text-sm font-black text-white">
-            Full AU Theory Pool
-          </h3>
-          <p className="mt-1 text-xs text-slate-400">
-            {SEED_QUESTIONS.length}+ questions across all 10 official road-rule
-            categories with Practice Mode, Mock Exams, and instant handbook
-            explanations.
-          </p>
+          )}
         </div>
-        <div className="rounded-2xl border border-slate-800 bg-road-card p-5">
-          <CarFront className="h-5 w-5 text-green-400" />
-          <h3 className="mt-2.5 text-sm font-black text-white">
-            2D Cockpit Sim &amp; Head Cam
-          </h3>
-          <p className="mt-1 text-xs text-slate-400">
-            First-person Australian windscreen view with curving turns, timed
-            scenarios, webcam mirror/blind-spot tracking, and HPT hazard clips.
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-800 bg-road-card p-5">
-          <Sprout className="h-5 w-5 text-blue-400" />
-          <h3 className="mt-2.5 text-sm font-black text-white">
-            Zero-Knowledge AI + Trainers
-          </h3>
-          <p className="mt-1 text-xs text-slate-400">
-            Brand-new learners get a personalised AI study plan, and accredited
-            trainers can link students, log hours, and allocate 2D Sim access.
-          </p>
+
+        {/* Right: Redeem Code Box */}
+        <div className="flex flex-col justify-between space-y-4 rounded-2xl border-2 border-highway/50 bg-road-card p-5 lg:col-span-5">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <div className="rounded-xl bg-highway/20 p-2 text-green-400">
+                <KeyRound className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-black text-white">
+                  Redeem Access Code
+                </h2>
+                <p className="text-[11px] text-slate-400">
+                  Already confirmed? Enter your code to unlock full access
+                </p>
+              </div>
+            </div>
+
+            {mounted && appState.redeemedAccess ? (
+              <div className="rounded-xl border border-highway/50 bg-highway/15 p-4 text-xs">
+                <p className="flex items-center gap-1.5 font-black text-green-300">
+                  <ShieldCheck className="h-4 w-4" />
+                  Full Access Unlocked!
+                </p>
+                <p className="mt-1 text-slate-200">
+                  Plan: <strong>{appState.redeemedAccess.label}</strong>
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] text-slate-400">
+                  Code: {appState.redeemedAccess.code}
+                </p>
+              </div>
+            ) : (
+              <form onSubmit={handleRedeem} className="space-y-3">
+                <input
+                  type="text"
+                  required
+                  value={redeemInput}
+                  onChange={(e) => setRedeemInput(e.target.value)}
+                  placeholder="Enter code (e.g. DRAU-STU-XXXX-XXXX)"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2.5 font-mono text-xs uppercase text-white placeholder:text-slate-500 focus:border-highway focus:outline-none"
+                />
+                <Button type="submit" variant="success" className="w-full">
+                  <KeyRound className="h-4 w-4" />
+                  Redeem &amp; Unlock Full Features
+                </Button>
+              </form>
+            )}
+
+            {redeemFeedback && (
+              <p
+                className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                  redeemFeedback.ok
+                    ? "border-highway/50 bg-highway/15 text-green-300"
+                    : "border-pplate/50 bg-pplate/15 text-rose-300"
+                }`}
+              >
+                {redeemFeedback.text}
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3.5 text-[11px] leading-relaxed text-slate-400">
+            <strong className="text-slate-200">How Unlocking Works:</strong>
+            <br />
+            1. Try all functions free for 5 minutes (renews every 60 mins).
+            <br />
+            2. Add a plan to your Order Cart and submit for confirmation.
+            <br />
+            3. Enter your confirmed Redeem Code here to unlock unlimited access
+            instantly.
+          </div>
         </div>
       </section>
     </div>

@@ -438,6 +438,48 @@ export interface GlobalTrialStatus {
   cooldownUntil: string | null;
 }
 
+export interface SubscriptionCartItem {
+  planId: string;
+  role: UserRole;
+  name: string;
+  priceAud: number;
+  billingCycle: string;
+}
+
+export interface SubscriptionOrder {
+  id: string;
+  items: SubscriptionCartItem[];
+  totalAud: number;
+  customerName: string;
+  customerEmail: string;
+  paymentMethod: "PayID / Bank Transfer" | "Card Invoice Request";
+  notes: string;
+  status: "pending_confirmation";
+  createdAt: string;
+}
+
+export interface RedeemedAccessInfo {
+  code: string;
+  tier: UserRole;
+  label: string;
+  redeemedAt: string;
+}
+
+const VALID_REDEEM_CODES: Record<string, { tier: UserRole; label: string }> = {
+  // 5 Student Full-Access Redeem Codes
+  "DRAU-STU-7K4M-9P2X": { tier: "student", label: "Student Full Pro Access" },
+  "DRAU-STU-3N8Q-5W6V": { tier: "student", label: "Student Full Pro Access" },
+  "DRAU-STU-9R2T-4Y7B": { tier: "student", label: "Student Full Pro Access" },
+  "DRAU-STU-6H5C-8J3D": { tier: "student", label: "Student Full Pro Access" },
+  "DRAU-STU-2F9L-7G4Z": { tier: "student", label: "Student Full Pro Access" },
+  // 5 Trainer Full-Access Redeem Codes
+  "DRAU-TRN-8M4K-2Q9P": { tier: "trainer", label: "Trainer Full Pro Access" },
+  "DRAU-TRN-5X7V-6N3W": { tier: "trainer", label: "Trainer Full Pro Access" },
+  "DRAU-TRN-4B9Y-7R2T": { tier: "trainer", label: "Trainer Full Pro Access" },
+  "DRAU-TRN-3D8J-5C6H": { tier: "trainer", label: "Trainer Full Pro Access" },
+  "DRAU-TRN-7Z4G-9L2F": { tier: "trainer", label: "Trainer Full Pro Access" },
+};
+
 export interface LocalDriveReadyState {
   authUser: AuthUser | null;
   registeredAccounts: RegisteredAccount[];
@@ -449,6 +491,10 @@ export interface LocalDriveReadyState {
   trainerSubscriptionPlan?: string;
   globalTrialRemainingSec: number;
   globalTrialCooldownUntil: string | null;
+  subscriptionCart: SubscriptionCartItem[];
+  subscriptionOrders: SubscriptionOrder[];
+  redeemedAccess: RedeemedAccessInfo | null;
+  redeemedCodesUsed: string[];
   studyPlan: AiStudyPlan | null;
   trainerLink: TrainerLinkConnection | null;
   selectedState: SpecificAUState;
@@ -778,6 +824,10 @@ export const DEFAULT_LOCAL_STATE: LocalDriveReadyState = {
   trainerSubscriptionActive: false,
   globalTrialRemainingSec: SIM_FREE_TRIAL_SECONDS,
   globalTrialCooldownUntil: null,
+  subscriptionCart: [],
+  subscriptionOrders: [],
+  redeemedAccess: null,
+  redeemedCodesUsed: [],
   studyPlan: null,
   trainerLink: {
     trainerName: "Alex Morgan",
@@ -929,6 +979,16 @@ function readLocalState(): LocalDriveReadyState {
         typeof parsed.globalTrialCooldownUntil === "string"
           ? parsed.globalTrialCooldownUntil
           : null,
+      subscriptionCart: Array.isArray(parsed.subscriptionCart)
+        ? parsed.subscriptionCart
+        : [],
+      subscriptionOrders: Array.isArray(parsed.subscriptionOrders)
+        ? parsed.subscriptionOrders
+        : [],
+      redeemedAccess: parsed.redeemedAccess ?? null,
+      redeemedCodesUsed: Array.isArray(parsed.redeemedCodesUsed)
+        ? parsed.redeemedCodesUsed
+        : [],
       studyPlan: parsed.studyPlan ?? null,
       trainerLink:
         parsed.trainerLink !== undefined
@@ -2176,6 +2236,108 @@ export const driveReadyRepo = {
       cooldownRemainingSec: 0,
       cooldownUntil: null,
     };
+  },
+
+  addToSubscriptionCart(item: SubscriptionCartItem): LocalDriveReadyState {
+    const current = readLocalState();
+    const exists = current.subscriptionCart.some((c) => c.planId === item.planId);
+    const nextCart = exists
+      ? current.subscriptionCart
+      : [...current.subscriptionCart, item];
+    const updated: LocalDriveReadyState = {
+      ...current,
+      subscriptionCart: nextCart,
+    };
+    writeLocalState(updated);
+    return updated;
+  },
+
+  removeFromSubscriptionCart(planId: string): LocalDriveReadyState {
+    const current = readLocalState();
+    const updated: LocalDriveReadyState = {
+      ...current,
+      subscriptionCart: current.subscriptionCart.filter(
+        (c) => c.planId !== planId
+      ),
+    };
+    writeLocalState(updated);
+    return updated;
+  },
+
+  submitSubscriptionOrder(input: {
+    customerName: string;
+    customerEmail: string;
+    paymentMethod: SubscriptionOrder["paymentMethod"];
+    notes?: string;
+  }): { ok: boolean; order?: SubscriptionOrder; error?: string; state: LocalDriveReadyState } {
+    const current = readLocalState();
+    if (current.subscriptionCart.length === 0) {
+      return { ok: false, error: "Your cart is empty.", state: current };
+    }
+    const totalAud = current.subscriptionCart.reduce(
+      (sum, item) => sum + item.priceAud,
+      0
+    );
+    const order: SubscriptionOrder = {
+      id: `ORD-AU-${Math.floor(100000 + Math.random() * 900000)}`,
+      items: [...current.subscriptionCart],
+      totalAud: Number(totalAud.toFixed(2)),
+      customerName: input.customerName.trim() || "DriveReady Customer",
+      customerEmail: input.customerEmail.trim(),
+      paymentMethod: input.paymentMethod,
+      notes: input.notes?.trim() ?? "",
+      status: "pending_confirmation",
+      createdAt: new Date().toISOString(),
+    };
+    // NOTE: Does NOT unlock full features until admin order confirmation (or valid redeem code)!
+    const updated: LocalDriveReadyState = {
+      ...current,
+      subscriptionCart: [],
+      subscriptionOrders: [order, ...current.subscriptionOrders],
+    };
+    writeLocalState(updated);
+    return { ok: true, order, state: updated };
+  },
+
+  redeemAccessCode(rawCode: string): {
+    ok: boolean;
+    error?: string;
+    redeemed?: RedeemedAccessInfo;
+    state: LocalDriveReadyState;
+  } {
+    const current = readLocalState();
+    const code = rawCode.trim().toUpperCase();
+    const entry = VALID_REDEEM_CODES[code];
+    if (!entry) {
+      return {
+        ok: false,
+        error: "Invalid redeem code. Please check the code and try again.",
+        state: current,
+      };
+    }
+    if (current.redeemedCodesUsed.includes(code)) {
+      return {
+        ok: false,
+        error: "This redeem code has already been used.",
+        state: current,
+      };
+    }
+
+    const redeemed: RedeemedAccessInfo = {
+      code,
+      tier: entry.tier,
+      label: entry.label,
+      redeemedAt: new Date().toISOString(),
+    };
+    const updated: LocalDriveReadyState = {
+      ...current,
+      redeemedAccess: redeemed,
+      redeemedCodesUsed: [...current.redeemedCodesUsed, code],
+      globalTrialCooldownUntil: null,
+      globalTrialRemainingSec: SIM_FREE_TRIAL_SECONDS,
+    };
+    writeLocalState(updated);
+    return { ok: true, redeemed, state: updated };
   },
 
   loginOrSignUpWithGoogle(input: {

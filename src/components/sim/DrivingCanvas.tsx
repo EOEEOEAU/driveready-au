@@ -1449,35 +1449,76 @@ export function DrivingCanvas({
           ) ?? null
         : null;
 
-      // 1. Australian Sky & Horizon Gradient
+      // 1. Atmospheric Golden-Hour Australian Sky + Sun Halo + Drifting Clouds
       const skyGrad = ctx.createLinearGradient(0, 0, 0, HORIZON_Y);
-      skyGrad.addColorStop(0, "#0C2D57");
-      skyGrad.addColorStop(0.65, "#2563EB");
-      skyGrad.addColorStop(1, "#93C5FD");
+      skyGrad.addColorStop(0, "#091E42");
+      skyGrad.addColorStop(0.5, "#1D4ED8");
+      skyGrad.addColorStop(0.84, "#60A5FA");
+      skyGrad.addColorStop(1, "#FDE68A");
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, CANVAS_W, HORIZON_Y);
 
-      // Soft sun & distant hills
-      ctx.fillStyle = "rgba(254, 240, 138, 0.22)";
+      // Warm radial sun glow near horizon
+      const sunX = 620 - curve * 45;
+      const sunY = 76;
+      const sunGlow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 92);
+      sunGlow.addColorStop(0, "rgba(254, 249, 195, 0.95)");
+      sunGlow.addColorStop(0.32, "rgba(253, 224, 71, 0.35)");
+      sunGlow.addColorStop(1, "rgba(253, 224, 71, 0)");
+      ctx.fillStyle = sunGlow;
       ctx.beginPath();
-      ctx.arc(640, 62, 42, 0, Math.PI * 2);
+      ctx.arc(sunX, sunY, 92, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = "#1E3A2F";
+      // Drifting parallax clouds
+      ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+      for (const cl of [
+        { bx: 140, y: 46, r: 28 },
+        { bx: 370, y: 34, r: 22 },
+        { bx: 520, y: 58, r: 24 },
+        { bx: 730, y: 42, r: 20 },
+      ]) {
+        const cx = ((cl.bx - curve * 36 + s.elapsedSec * 2.5) % (CANVAS_W + 120)) - 60;
+        ctx.beginPath();
+        ctx.ellipse(cx, cl.y, cl.r * 1.9, cl.r * 0.55, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + cl.r * 0.8, cl.y - 6, cl.r * 1.2, cl.r * 0.45, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Layered distant Blue Mountains silhouette + closer green hills
+      ctx.fillStyle = "#1E3A5F";
       ctx.beginPath();
       ctx.moveTo(0, HORIZON_Y);
-      ctx.quadraticCurveTo(160, HORIZON_Y - 26, 360, HORIZON_Y - 6);
-      ctx.quadraticCurveTo(580, HORIZON_Y - 32, CANVAS_W, HORIZON_Y - 8);
+      ctx.quadraticCurveTo(180 - curve * 28, HORIZON_Y - 42, 410 - curve * 28, HORIZON_Y - 12);
+      ctx.quadraticCurveTo(640 - curve * 28, HORIZON_Y - 48, CANVAS_W, HORIZON_Y - 10);
       ctx.lineTo(CANVAS_W, HORIZON_Y);
       ctx.closePath();
       ctx.fill();
 
-      // 2. Green Suburban Grass Verge below horizon
+      ctx.fillStyle = "#14382A";
+      ctx.beginPath();
+      ctx.moveTo(0, HORIZON_Y);
+      ctx.quadraticCurveTo(150 - curve * 18, HORIZON_Y - 22, 360 - curve * 18, HORIZON_Y - 5);
+      ctx.quadraticCurveTo(590 - curve * 18, HORIZON_Y - 26, CANVAS_W, HORIZON_Y - 6);
+      ctx.lineTo(CANVAS_W, HORIZON_Y);
+      ctx.closePath();
+      ctx.fill();
+
+      // 2. Textured Australian Grass Verge with Distance Depth
       const groundGrad = ctx.createLinearGradient(0, HORIZON_Y, 0, DASH_Y);
-      groundGrad.addColorStop(0, "#14532D");
-      groundGrad.addColorStop(1, "#0B2918");
+      groundGrad.addColorStop(0, "#166534");
+      groundGrad.addColorStop(0.45, "#14532D");
+      groundGrad.addColorStop(1, "#082214");
       ctx.fillStyle = groundGrad;
       ctx.fillRect(0, HORIZON_Y, CANVAS_W, CANVAS_H - HORIZON_Y);
+
+      // Subtle horizon atmospheric haze
+      const hazeGrad = ctx.createLinearGradient(0, HORIZON_Y - 12, 0, HORIZON_Y + 18);
+      hazeGrad.addColorStop(0, "rgba(253, 230, 138, 0)");
+      hazeGrad.addColorStop(0.5, "rgba(253, 230, 138, 0.16)");
+      hazeGrad.addColorStop(1, "rgba(253, 230, 138, 0)");
+      ctx.fillStyle = hazeGrad;
+      ctx.fillRect(0, HORIZON_Y - 12, CANVAS_W, 30);
 
       // 3. Multi-Slice Curving 3D Perspective Asphalt Road (Real Left/Right Turns & Bends!)
       const SLICES = 18;
@@ -1499,11 +1540,14 @@ export function DrivingCanvas({
         slicePts.push({ d, l, r, c1, c2 });
       }
 
-      // Draw curved asphalt quads back-to-front
+      // Draw curved asphalt quads back-to-front with scrolling road grain + corner rumble kerbs
+      const bandShift = Math.floor(s.distM / 9);
+      const isCurvingRoad = Math.abs(s.roadCurve) > 0.14;
       for (let i = SLICES - 1; i >= 0; i--) {
         const far = slicePts[i + 1];
         const near = slicePts[i];
-        ctx.fillStyle = i % 2 === 0 ? "#1E293B" : "#1B2537";
+        const alt = (i + bandShift) % 2 === 0;
+        ctx.fillStyle = alt ? "#1E293B" : "#182233";
         ctx.beginPath();
         ctx.moveTo(far.l.x, far.l.y);
         ctx.lineTo(far.r.x, far.r.y);
@@ -1511,6 +1555,46 @@ export function DrivingCanvas({
         ctx.lineTo(near.l.x, near.l.y);
         ctx.closePath();
         ctx.fill();
+
+        // Red/White Rumble Kerb Strips on Turns (pro motorsport/sim corner cue!)
+        const kerbWFar = Math.max(2, 10 * far.l.scale);
+        const kerbWNear = Math.max(3, 14 * near.l.scale);
+        ctx.fillStyle = isCurvingRoad
+          ? alt
+            ? "#E11D48"
+            : "#F8FAFC"
+          : alt
+          ? "#64748B"
+          : "#475569";
+        // Left shoulder kerb
+        ctx.beginPath();
+        ctx.moveTo(far.l.x - kerbWFar, far.l.y);
+        ctx.lineTo(far.l.x, far.l.y);
+        ctx.lineTo(near.l.x, near.l.y);
+        ctx.lineTo(near.l.x - kerbWNear, near.l.y);
+        ctx.closePath();
+        ctx.fill();
+        // Right shoulder kerb
+        ctx.beginPath();
+        ctx.moveTo(far.r.x, far.r.y);
+        ctx.lineTo(far.r.x + kerbWFar, far.r.y);
+        ctx.lineTo(near.r.x + kerbWNear, near.r.y);
+        ctx.lineTo(near.r.x, near.r.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Reflective Cat's-Eye Road Studs along the centre dividing line
+      const studSpacing = 20;
+      const firstStud = studSpacing - (s.distM % studSpacing);
+      for (let d = firstStud; d < 140; d += studSpacing) {
+        const sp = projectPoint(d, 0.525, s.laneX, curve);
+        if (sp && sp.scale > 0.1) {
+          ctx.fillStyle = "#FACC15";
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, Math.max(1.2, 2.8 * sp.scale), 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       // Subtle School Zone golden tarmac tint when inside/approaching
@@ -1812,15 +1896,34 @@ export function DrivingCanvas({
       ctx.closePath();
       ctx.fill();
 
-      // Car Bonnet hint peeking over dashboard
-      ctx.fillStyle = "#CA8A04";
+      // Metallic Car Bonnet with subtle sheen & power-bulge lines peeking over dashboard
+      const bonnetGrad = ctx.createLinearGradient(0, DASH_Y - 22, 0, DASH_Y + 26);
+      bonnetGrad.addColorStop(0, "#EAB308");
+      bonnetGrad.addColorStop(0.55, "#CA8A04");
+      bonnetGrad.addColorStop(1, "#854D0E");
+      ctx.fillStyle = bonnetGrad;
       ctx.beginPath();
-      ctx.moveTo(140, DASH_Y + 4);
-      ctx.quadraticCurveTo(CANVAS_W / 2, DASH_Y - 22, CANVAS_W - 140, DASH_Y + 4);
-      ctx.lineTo(CANVAS_W - 90, DASH_Y + 28);
-      ctx.lineTo(90, DASH_Y + 28);
+      ctx.moveTo(132, DASH_Y + 6);
+      ctx.quadraticCurveTo(CANVAS_W / 2, DASH_Y - 24, CANVAS_W - 132, DASH_Y + 6);
+      ctx.lineTo(CANVAS_W - 88, DASH_Y + 28);
+      ctx.lineTo(88, DASH_Y + 28);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = "rgba(254, 240, 138, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(260, DASH_Y + 10);
+      ctx.lineTo(295, DASH_Y - 12);
+      ctx.moveTo(CANVAS_W - 260, DASH_Y + 10);
+      ctx.lineTo(CANVAS_W - 295, DASH_Y - 12);
+      ctx.stroke();
+
+      // Subtle windscreen glass top sun-visor tint
+      const visorGrad = ctx.createLinearGradient(0, 0, 0, 56);
+      visorGrad.addColorStop(0, "rgba(2, 6, 23, 0.52)");
+      visorGrad.addColorStop(1, "rgba(2, 6, 23, 0)");
+      ctx.fillStyle = visorGrad;
+      ctx.fillRect(0, 0, CANVAS_W, 56);
 
       // L-Plate Sticker on top-left windscreen corner!
       ctx.save();
@@ -1839,25 +1942,43 @@ export function DrivingCanvas({
       ctx.fillText("L", 18, 19);
       ctx.restore();
 
-      // Top-Center Rear-View Mirror (lights up bright blue when M is tapped!)
+      // Top-Center Rear-View Mirror with LIVE miniature sky + road reflection!
       ctx.save();
-      const mrW = 200;
-      const mrH = 44;
+      const mrW = 212;
+      const mrH = 46;
       const mrX = CANVAS_W / 2 - mrW / 2;
       const mrY = 12;
-      ctx.fillStyle = "#0F172A";
-      ctx.strokeStyle = s.mirrorPopupTimer > 0 ? "#38BDF8" : "#475569";
+      ctx.fillStyle = "#090D16";
+      ctx.strokeStyle = s.mirrorPopupTimer > 0 ? "#38BDF8" : "#64748B";
       ctx.lineWidth = s.mirrorPopupTimer > 0 ? 3.5 : 2.5;
       ctx.beginPath();
       ctx.roundRect(mrX, mrY, mrW, mrH, 12);
       ctx.fill();
       ctx.stroke();
-      // Mini road reflection inside mirror
-      ctx.fillStyle = "#1E293B";
+      // Clip inside mirror glass for live rear reflection
+      ctx.save();
       ctx.beginPath();
-      ctx.roundRect(mrX + 6, mrY + 6, mrW - 12, mrH - 12, 8);
+      ctx.roundRect(mrX + 5, mrY + 5, mrW - 10, mrH - 10, 8);
+      ctx.clip();
+      // Mini reflected sky & rear road
+      ctx.fillStyle = "#1E3A8A";
+      ctx.fillRect(mrX + 5, mrY + 5, mrW - 10, 14);
+      ctx.fillStyle = "#14532D";
+      ctx.fillRect(mrX + 5, mrY + 19, mrW - 10, 22);
+      ctx.fillStyle = "#334155";
+      ctx.beginPath();
+      ctx.moveTo(CANVAS_W / 2 - 20, mrY + 19);
+      ctx.lineTo(CANVAS_W / 2 + 20, mrY + 19);
+      ctx.lineTo(CANVAS_W / 2 + 64, mrY + 41);
+      ctx.lineTo(CANVAS_W / 2 - 64, mrY + 41);
+      ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = s.mirrorPopupTimer > 0 ? "#4ADE80" : "#94A3B8";
+      // Glass reflection overlay
+      ctx.fillStyle = "rgba(15, 23, 42, 0.55)";
+      ctx.fillRect(mrX + 5, mrY + 5, mrW - 10, mrH - 10);
+      ctx.restore();
+
+      ctx.fillStyle = s.mirrorPopupTimer > 0 ? "#4ADE80" : "#E2E8F0";
       ctx.font = "bold 10px monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -2067,13 +2188,20 @@ export function DrivingCanvas({
         s.indicator === "right" && s.indicatorBlinkOn ? "#22C55E" : "#334155";
       ctx.fillText("▶", wheelX + 62, DASH_Y + 42);
 
-      // Dash Digital Speedometer
+      // Dash Digital Speedometer + Glowing RPM LED Strip
+      const rpmFrac = Math.min(1, s.speedKmh / 70);
+      ctx.fillStyle = "#1E293B";
+      ctx.fillRect(wheelX - 46, DASH_Y + 14, 92, 5);
+      ctx.fillStyle =
+        rpmFrac > 0.8 ? "#FB7185" : rpmFrac > 0.55 ? "#FACC15" : "#38BDF8";
+      ctx.fillRect(wheelX - 46, DASH_Y + 14, 92 * rpmFrac, 5);
+
       ctx.fillStyle = "#F8FAFC";
-      ctx.font = "900 24px monospace";
-      ctx.fillText(`${Math.round(s.speedKmh)}`, wheelX, DASH_Y + 38);
+      ctx.font = "900 22px monospace";
+      ctx.fillText(`${Math.round(s.speedKmh)}`, wheelX, DASH_Y + 42);
       ctx.fillStyle = "#94A3B8";
       ctx.font = "bold 9px monospace";
-      ctx.fillText("KM/H", wheelX, DASH_Y + 54);
+      ctx.fillText("KM/H", wheelX, DASH_Y + 56);
 
       // Rotating Steering Wheel (Australian Right-Hand-Drive!)
       ctx.save();
