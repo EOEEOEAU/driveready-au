@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: #0F172A;
+    color: #F8FAFC;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: #0F172A;
+    color: #F8FAFC;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+}
+
+/* Custom sleek scrollbar for dark dashboard aesthetic */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0F172A;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+.road-grid-bg {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.1) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
