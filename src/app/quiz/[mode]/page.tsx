@@ -19,13 +19,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Crown,
   Eye,
   Flame,
   GraduationCap,
   HelpCircle,
   Layers,
-  Lock,
   Rocket,
   RotateCcw,
   Shield,
@@ -239,28 +237,6 @@ function QuizModeContent() {
 
   const isPracticeView =
     mode === "practice" || (mode === "mock" && practiceTab);
-
-  // 5-Minute Free Trial -> Subscription Required for Full Theory Test (Students & Trainers)
-  const isTrainerUser = appState.authUser?.role === "trainer";
-  const hasUnlimitedTheory = isTrainerUser
-    ? appState.trainerSubscriptionActive
-    : appState.simSubscriptionActive;
-  const trialSecLeft = isTrainerUser
-    ? appState.trainerTrialRemainingSec
-    : appState.simTrialRemainingSec;
-  const theoryTrialExpired =
-    appState.authUser !== null && !hasUnlimitedTheory && trialSecLeft <= 0;
-
-  useEffect(() => {
-    if (!appState.authUser || hasUnlimitedTheory || trialSecLeft <= 0) return;
-    const t = window.setInterval(() => {
-      const next = isTrainerUser
-        ? driveReadyRepo.consumeTrainerTrialSeconds(1)
-        : driveReadyRepo.consumeSimTrialSeconds(1);
-      setAppState(next);
-    }, 1000);
-    return () => window.clearInterval(t);
-  }, [appState.authUser, hasUnlimitedTheory, trialSecLeft, isTrainerUser]);
 
   const scenarioCounts = useMemo(
     () =>
@@ -781,41 +757,6 @@ function QuizModeContent() {
   const currentMult = getComboMultiplier(combo);
   const feverMode = combo >= 5;
 
-  if (theoryTrialExpired) {
-    return (
-      <div className="mx-auto max-w-lg rounded-2xl border-2 border-lplate/60 bg-road-card p-8 text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-lplate/15 text-lplate">
-          <Lock className="h-7 w-7" />
-        </div>
-        <span className="mt-3 inline-block rounded-full bg-lplate/20 px-3 py-1 font-mono text-[10px] font-black uppercase text-lplate">
-          5-Minute Free Trial Ended
-        </span>
-        <h1 className="mt-2 text-2xl font-black text-white">
-          Subscribe for Unlimited Theory &amp; 2D Sim
-        </h1>
-        <p className="mt-2 text-xs leading-relaxed text-slate-300">
-          Your 5-minute free trial has finished. Unlock a{" "}
-          <strong className="text-lplate">
-            {isTrainerUser ? "Trainer Pro" : "Student Pro"}
-          </strong>{" "}
-          subscription for unlimited access to all {SEED_QUESTIONS.length}+ AU
-          theory questions, official mock exams, and the 2D Driving Simulator.
-        </p>
-        <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-          <Link href={isTrainerUser ? "/pricing?tab=trainer" : "/pricing"}>
-            <Button variant="primary">
-              <Crown className="h-4 w-4" />
-              View Subscription Plans →
-            </Button>
-          </Link>
-          <Link href={isTrainerUser ? "/trainer" : "/"}>
-            <Button variant="secondary">Back to Dashboard</Button>
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   if (mode === "category" && !selectedCategory) {
     return (
       <div className="mx-auto max-w-3xl space-y-5">
@@ -1024,24 +965,6 @@ function QuizModeContent() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      {/* Live 5-Min Free Trial Bar (when not yet subscribed) */}
-      {appState.authUser && !hasUnlimitedTheory && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-lplate/40 bg-lplate/10 px-4 py-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 font-bold text-lplate">
-            <Clock className="h-3.5 w-3.5" />
-            5-Min Free Trial:{" "}
-            <strong className="font-mono">{formatTimer(trialSecLeft)}</strong>{" "}
-            left across Full Theory &amp; 2D Sim
-          </span>
-          <Link href={isTrainerUser ? "/pricing?tab=trainer" : "/pricing"}>
-            <Button variant="primary" size="sm">
-              <Crown className="h-3.5 w-3.5" />
-              Upgrade Plan
-            </Button>
-          </Link>
-        </div>
-      )}
-
       {/* Official Mock Exam vs All-Pool Practice Mode Switcher */}
       {(mode === "mock" || mode === "practice") && (
         <div className="space-y-2.5 rounded-2xl border border-slate-800 bg-road-card p-3">

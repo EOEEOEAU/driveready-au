@@ -2,7 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   BookOpen,
@@ -11,6 +11,7 @@ import {
   Clock,
   Crown,
   GraduationCap,
+  Lock,
   ShieldCheck,
   Sparkles,
   Sprout,
@@ -26,7 +27,6 @@ import {
 import { Button } from "@/components/ui/Button";
 
 function PricingContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab =
     searchParams.get("tab") === "trainer" ? "trainer" : "student";
@@ -51,34 +51,16 @@ function PricingContent() {
 
   const isSignedIn = mounted && appState.authUser !== null;
 
-  const handleChooseStudentPlan = (planName: string) => {
-    if (!isSignedIn) {
-      router.push(
-        `/login?mode=signup&role=student&next=${encodeURIComponent(
-          "/pricing?tab=student"
-        )}`
-      );
-      return;
-    }
-    const next = driveReadyRepo.activateSimSubscription(planName);
-    setAppState(next);
-    setToast(`★ ${planName} activated! Full Theory Pool & 2D Sim unlocked.`);
-    window.setTimeout(() => router.push("/"), 1200);
+  const handleChooseStudentPlan = () => {
+    setToast(
+      "Paid subscriptions are currently blocked (Coming Soon). Trial users get 5 minutes every 60 minutes across all functions."
+    );
   };
 
-  const handleChooseTrainerPlan = (planName: string) => {
-    if (!isSignedIn || appState.authUser?.role !== "trainer") {
-      router.push(
-        `/login?mode=signup&role=trainer&next=${encodeURIComponent(
-          "/pricing?tab=trainer"
-        )}`
-      );
-      return;
-    }
-    const next = driveReadyRepo.activateTrainerSubscription(planName);
-    setAppState(next);
-    setToast(`★ ${planName} activated! Unlimited Trainer Portal & 2D Sim unlocked.`);
-    window.setTimeout(() => router.push("/trainer"), 1200);
+  const handleChooseTrainerPlan = () => {
+    setToast(
+      "Trainer subscriptions are currently blocked (Coming Soon). Trial users get 5 minutes every 60 minutes across all functions."
+    );
   };
 
   return (
@@ -93,10 +75,12 @@ function PricingContent() {
           Full AU Theory Test Pool &amp; 2D Windscreen Driving Simulator
         </h1>
         <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-slate-300">
-          Start with a <strong className="text-lplate">5-minute free trial</strong>{" "}
-          across {SEED_QUESTIONS.length}+ road-rule scenarios and our curving 2D
-          cockpit simulator with Head-Cam blind-spot tracking — then subscribe
-          for unlimited Student or Driving Trainer access.
+          Use all features in our{" "}
+          <strong className="text-lplate">5-minute free trial</strong> (refreshes
+          after a <strong className="text-white">60-minute wait</strong>) across{" "}
+          {SEED_QUESTIONS.length}+ road-rule scenarios, AI Study Plans, and our
+          curving 2D cockpit simulator. Paid subscriptions are currently locked
+          (Coming Soon).
         </p>
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -270,15 +254,13 @@ function PricingContent() {
             </div>
             <div className="mt-6">
               <Button
-                variant="info"
-                className="w-full"
-                onClick={() =>
-                  handleChooseStudentPlan("Student Monthly Pro ($9.99/mo)")
-                }
+                variant="secondary"
+                disabled
+                className="w-full cursor-not-allowed opacity-70"
+                onClick={handleChooseStudentPlan}
               >
-                {mounted && appState.simSubscriptionActive
-                  ? "★ Active — Switch Plan"
-                  : "Unlock Monthly Pro"}
+                <Lock className="h-3.5 w-3.5" />
+                Subscription Blocked (Coming Soon)
               </Button>
             </div>
           </div>
@@ -324,14 +306,13 @@ function PricingContent() {
             </div>
             <div className="mt-6">
               <Button
-                variant="primary"
-                className="w-full"
-                onClick={() =>
-                  handleChooseStudentPlan("Test-Ready Pass ($24.99 / 3 mos)")
-                }
+                variant="secondary"
+                disabled
+                className="w-full cursor-not-allowed opacity-70"
+                onClick={handleChooseStudentPlan}
               >
-                <Crown className="h-4 w-4" />
-                Unlock 3-Month Pass
+                <Lock className="h-4 w-4" />
+                Subscription Blocked (Coming Soon)
               </Button>
             </div>
           </div>
@@ -434,15 +415,13 @@ function PricingContent() {
             </div>
             <div className="mt-6">
               <Button
-                variant="success"
-                className="w-full"
-                onClick={() =>
-                  handleChooseTrainerPlan("Solo Instructor Pro ($29/mo)")
-                }
+                variant="secondary"
+                disabled
+                className="w-full cursor-not-allowed opacity-70"
+                onClick={handleChooseTrainerPlan}
               >
-                {mounted && appState.trainerSubscriptionActive
-                  ? "★ Active — Solo Instructor Pro"
-                  : "Unlock Solo Instructor Pro"}
+                <Lock className="h-3.5 w-3.5" />
+                Subscription Blocked (Coming Soon)
               </Button>
             </div>
           </div>
@@ -488,13 +467,13 @@ function PricingContent() {
             </div>
             <div className="mt-6">
               <Button
-                variant="primary"
-                className="w-full"
-                onClick={() =>
-                  handleChooseTrainerPlan("Driving School Team ($79/mo)")
-                }
+                variant="secondary"
+                disabled
+                className="w-full cursor-not-allowed opacity-70"
+                onClick={handleChooseTrainerPlan}
               >
-                Unlock Driving School Team
+                <Lock className="h-3.5 w-3.5" />
+                Subscription Blocked (Coming Soon)
               </Button>
             </div>
           </div>

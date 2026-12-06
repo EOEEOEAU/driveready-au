@@ -7,8 +7,6 @@ import {
   CalendarClock,
   CarFront,
   CheckCircle2,
-  Clock,
-  Crown,
   Download,
   ExternalLink,
   Link2,
@@ -173,22 +171,6 @@ export default function TrainerPortalPage() {
     if (loaded.activeStudentId) setSelectedStudentId(loaded.activeStudentId);
     setMounted(true);
   }, []);
-
-  // Trainer 5-Minute Free Trial Countdown -> Subscription Required
-  const trainerNeedsSub =
-    mounted &&
-    appState.authUser?.role === "trainer" &&
-    !appState.trainerSubscriptionActive;
-  const trainerTrialExpired =
-    trainerNeedsSub && appState.trainerTrialRemainingSec <= 0;
-
-  useEffect(() => {
-    if (!trainerNeedsSub || trainerTrialExpired) return;
-    const timer = window.setInterval(() => {
-      setAppState(driveReadyRepo.consumeTrainerTrialSeconds(1));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [trainerNeedsSub, trainerTrialExpired]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -437,69 +419,8 @@ export default function TrainerPortalPage() {
     );
   }
 
-  if (trainerTrialExpired) {
-    return (
-      <div className="mx-auto max-w-lg rounded-2xl border-2 border-highway bg-road-card p-8 text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-highway/20 text-green-400">
-          <Crown className="h-7 w-7" />
-        </div>
-        <span className="mt-3 inline-block rounded-full bg-highway/20 px-3 py-1 font-mono text-[10px] font-black uppercase text-green-300">
-          5-Minute Trainer Trial Ended
-        </span>
-        <h1 className="mt-2 text-2xl font-black text-white">
-          Unlock Your Driving Trainer Subscription
-        </h1>
-        <p className="mt-2 text-xs leading-relaxed text-slate-300">
-          Your 5-minute free Trainer trial has finished. Subscribe to{" "}
-          <strong className="text-green-300">Solo Instructor Pro ($29/mo)</strong>{" "}
-          or <strong className="text-lplate">Driving School Team ($79/mo)</strong>{" "}
-          to keep managing students, bookings, official logbooks, and allocating
-          unlimited 2D Sim access.
-        </p>
-        <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-          <Button
-            variant="success"
-            onClick={() =>
-              setAppState(
-                driveReadyRepo.activateTrainerSubscription(
-                  "Solo Instructor Pro ($29/mo)"
-                )
-              )
-            }
-          >
-            Unlock Solo Instructor Pro ($29/mo)
-          </Button>
-          <Link href="/pricing?tab=trainer">
-            <Button variant="secondary">Compare Trainer Plans →</Button>
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      {/* Live Trainer 5-Min Trial Strip */}
-      {trainerNeedsSub && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-highway/50 bg-highway/15 px-4 py-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 font-bold text-green-300">
-            <Clock className="h-3.5 w-3.5" />
-            Trainer Free Trial:{" "}
-            <strong className="font-mono">
-              {Math.floor(appState.trainerTrialRemainingSec / 60)}:
-              {String(appState.trainerTrialRemainingSec % 60).padStart(2, "0")}
-            </strong>{" "}
-            left · Subscribe to keep managing students &amp; allocating 2D Sim.
-          </span>
-          <Link href="/pricing?tab=trainer">
-            <Button variant="success" size="sm">
-              <Crown className="h-3.5 w-3.5" />
-              Upgrade Trainer Plan
-            </Button>
-          </Link>
-        </div>
-      )}
-
       {/* Clean Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

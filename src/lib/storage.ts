@@ -428,7 +428,15 @@ export interface TrainerLinkConnection {
   acceptedAt?: string;
 }
 
-export const SIM_FREE_TRIAL_SECONDS = 300; // 5-minute student trial
+export const SIM_FREE_TRIAL_SECONDS = 300; // 5-minute trial session
+export const TRIAL_COOLDOWN_MS = 60 * 60 * 1000; // 60-minute wait between trial sessions
+
+export interface GlobalTrialStatus {
+  isCooldown: boolean;
+  remainingSec: number;
+  cooldownRemainingSec: number;
+  cooldownUntil: string | null;
+}
 
 export interface LocalDriveReadyState {
   authUser: AuthUser | null;
@@ -439,6 +447,8 @@ export interface LocalDriveReadyState {
   trainerTrialRemainingSec: number;
   trainerSubscriptionActive: boolean;
   trainerSubscriptionPlan?: string;
+  globalTrialRemainingSec: number;
+  globalTrialCooldownUntil: string | null;
   studyPlan: AiStudyPlan | null;
   trainerLink: TrainerLinkConnection | null;
   selectedState: SpecificAUState;
@@ -766,6 +776,8 @@ export const DEFAULT_LOCAL_STATE: LocalDriveReadyState = {
   simSubscriptionActive: false,
   trainerTrialRemainingSec: SIM_FREE_TRIAL_SECONDS,
   trainerSubscriptionActive: false,
+  globalTrialRemainingSec: SIM_FREE_TRIAL_SECONDS,
+  globalTrialCooldownUntil: null,
   studyPlan: null,
   trainerLink: {
     trainerName: "Alex Morgan",
@@ -901,14 +913,22 @@ function readLocalState(): LocalDriveReadyState {
         typeof parsed.simTrialRemainingSec === "number"
           ? Math.max(0, parsed.simTrialRemainingSec)
           : SIM_FREE_TRIAL_SECONDS,
-      simSubscriptionActive: Boolean(parsed.simSubscriptionActive),
-      simSubscriptionPlan: parsed.simSubscriptionPlan,
+      simSubscriptionActive: false, // Subscriptions blocked during Trial-Only launch
+      simSubscriptionPlan: undefined,
       trainerTrialRemainingSec:
         typeof parsed.trainerTrialRemainingSec === "number"
           ? Math.max(0, parsed.trainerTrialRemainingSec)
           : SIM_FREE_TRIAL_SECONDS,
-      trainerSubscriptionActive: Boolean(parsed.trainerSubscriptionActive),
-      trainerSubscriptionPlan: parsed.trainerSubscriptionPlan,
+      trainerSubscriptionActive: false, // Subscriptions blocked during Trial-Only launch
+      trainerSubscriptionPlan: undefined,
+      globalTrialRemainingSec:
+        typeof parsed.globalTrialRemainingSec === "number"
+          ? Math.max(0, Math.min(SIM_FREE_TRIAL_SECONDS, parsed.globalTrialRemainingSec))
+          : SIM_FREE_TRIAL_SECONDS,
+      globalTrialCooldownUntil:
+        typeof parsed.globalTrialCooldownUntil === "string"
+          ? parsed.globalTrialCooldownUntil
+          : null,
       studyPlan: parsed.studyPlan ?? null,
       trainerLink:
         parsed.trainerLink !== undefined
@@ -2018,15 +2038,9 @@ export const driveReadyRepo = {
     return updated;
   },
 
-  activateSimSubscription(planName: string): LocalDriveReadyState {
-    const current = readLocalState();
-    const updated: LocalDriveReadyState = {
-      ...current,
-      simSubscriptionActive: true,
-      simSubscriptionPlan: planName,
-    };
-    writeLocalState(updated);
-    return updated;
+  activateSimSubscription(_planName: string): LocalDriveReadyState {
+    // Subscriptions are blocked in Trial-Only mode
+    return readLocalState();
   },
 
   consumeTrainerTrialSeconds(seconds = 1): LocalDriveReadyState {
@@ -2041,15 +2055,127 @@ export const driveReadyRepo = {
     return updated;
   },
 
-  activateTrainerSubscription(planName: string): LocalDriveReadyState {
+  activateTrainerSubscription(_planName: string): LocalDriveReadyState {
+    // Subscriptions are blocked in Trial-Only mode
+    return readLocalState();
+  },
+
+  getGlobalTrialStatus(): GlobalTrialStatus {
     const current = readLocalState();
+    const now = Date.now();
+    if (current.globalTrialCooldownUntil) {
+      const unlockAt = new Date(current.globalTrialCooldownUntil).getTime();
+      if (unlockAt > now) {
+        return {
+          isCooldown: true,
+          remainingSec: 0,
+          cooldownRemainingSec: Math.ceil((unlockAt - now) / 1000),
+          cooldownUntil: current.globalTrialCooldownUntil,
+        };
+      }
+      // 60-minute cooldown finished -> automatically grant fresh 5-min trial!
+      const refreshed: LocalDriveReadyState = {
+        ...current,
+        globalTrialRemainingSec: SIM_FREE_TRIAL_SECONDS,
+        globalTrialCooldownUntil: null,
+        simTrialRemainingSec: SIM_FREE_TRIAL_SECONDS,
+        trainerTrialRemainingSec: SIM_FREE_TRIAL_SECONDS,
+      };
+      writeLocalState(refreshed);
+      return {
+        isCooldown: false,
+        remainingSec: SIM_FREE_TRIAL_SECONDS,
+        cooldownRemainingSec: 0,
+        cooldownUntil: null,
+      };
+    }
+
+    if (current.globalTrialRemainingSec <= 0) {
+      const untilIso = new Date(now + TRIAL_COOLDOWN_MS).toISOString();
+      const locked: LocalDriveReadyState = {
+        ...current,
+        globalTrialRemainingSec: 0,
+        globalTrialCooldownUntil: untilIso,
+      };
+      writeLocalState(locked);
+      return {
+        isCooldown: true,
+        remainingSec: 0,
+        cooldownRemainingSec: Math.ceil(TRIAL_COOLDOWN_MS / 1000),
+        cooldownUntil: untilIso,
+      };
+    }
+
+    return {
+      isCooldown: false,
+      remainingSec: current.globalTrialRemainingSec,
+      cooldownRemainingSec: 0,
+      cooldownUntil: null,
+    };
+  },
+
+  tickGlobalTrial(): GlobalTrialStatus {
+    const current = readLocalState();
+    const now = Date.now();
+
+    if (current.globalTrialCooldownUntil) {
+      const unlockAt = new Date(current.globalTrialCooldownUntil).getTime();
+      if (unlockAt > now) {
+        return {
+          isCooldown: true,
+          remainingSec: 0,
+          cooldownRemainingSec: Math.ceil((unlockAt - now) / 1000),
+          cooldownUntil: current.globalTrialCooldownUntil,
+        };
+      }
+      const refreshed: LocalDriveReadyState = {
+        ...current,
+        globalTrialRemainingSec: SIM_FREE_TRIAL_SECONDS,
+        globalTrialCooldownUntil: null,
+        simTrialRemainingSec: SIM_FREE_TRIAL_SECONDS,
+        trainerTrialRemainingSec: SIM_FREE_TRIAL_SECONDS,
+      };
+      writeLocalState(refreshed);
+      return {
+        isCooldown: false,
+        remainingSec: SIM_FREE_TRIAL_SECONDS,
+        cooldownRemainingSec: 0,
+        cooldownUntil: null,
+      };
+    }
+
+    const nextSec = Math.max(0, current.globalTrialRemainingSec - 1);
+    if (nextSec <= 0) {
+      const untilIso = new Date(now + TRIAL_COOLDOWN_MS).toISOString();
+      const locked: LocalDriveReadyState = {
+        ...current,
+        globalTrialRemainingSec: 0,
+        globalTrialCooldownUntil: untilIso,
+        simTrialRemainingSec: 0,
+        trainerTrialRemainingSec: 0,
+      };
+      writeLocalState(locked);
+      return {
+        isCooldown: true,
+        remainingSec: 0,
+        cooldownRemainingSec: Math.ceil(TRIAL_COOLDOWN_MS / 1000),
+        cooldownUntil: untilIso,
+      };
+    }
+
     const updated: LocalDriveReadyState = {
       ...current,
-      trainerSubscriptionActive: true,
-      trainerSubscriptionPlan: planName,
+      globalTrialRemainingSec: nextSec,
+      simTrialRemainingSec: nextSec,
+      trainerTrialRemainingSec: nextSec,
     };
     writeLocalState(updated);
-    return updated;
+    return {
+      isCooldown: false,
+      remainingSec: nextSec,
+      cooldownRemainingSec: 0,
+      cooldownUntil: null,
+    };
   },
 
   loginOrSignUpWithGoogle(input: {
