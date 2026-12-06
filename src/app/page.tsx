@@ -11,6 +11,7 @@ import {
   GraduationCap,
   Link2,
   Lock,
+  ShieldCheck,
   Sparkles,
   Sprout,
   Unlock,
@@ -28,12 +29,17 @@ import {
 } from "@/lib/storage";
 import { calculateReadiness } from "@/lib/readinessEngine";
 import { Button } from "@/components/ui/Button";
+import {
+  HumanVerification,
+  isSessionHumanVerified,
+} from "@/components/ui/HumanVerification";
 
 export default function DashboardPage() {
   const [appState, setAppState] =
     useState<LocalDriveReadyState>(DEFAULT_LOCAL_STATE);
   const [mounted, setMounted] = useState(false);
   const [unlockAllOverride, setUnlockAllOverride] = useState(false);
+  const [humanVerified, setHumanVerified] = useState(false);
 
   useEffect(() => {
     const loaded = driveReadyRepo.getState();
@@ -41,6 +47,7 @@ export default function DashboardPage() {
     if (loaded.authUser?.knowledgeLevel === "ready-for-test") {
       setUnlockAllOverride(true);
     }
+    setHumanVerified(isSessionHumanVerified());
     setMounted(true);
   }, []);
 
@@ -143,6 +150,29 @@ export default function DashboardPage() {
     },
   ];
 
+  if (mounted && !humanVerified) {
+    return (
+      <div className="mx-auto max-w-md space-y-5 py-10">
+        <div className="text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-slate-950 bg-lplate text-3xl font-black text-slate-950 shadow-glowYellow">
+            <ShieldCheck className="h-7 w-7 text-slate-950" />
+          </div>
+          <h1 className="mt-4 text-2xl font-black tracking-tight text-white">
+            Quick Human Check
+          </h1>
+          <p className="mt-1.5 text-xs text-slate-400">
+            Verify you&apos;re human to enter DriveReady AU and start your
+            4-step Australian driving path.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-800 bg-road-card p-6">
+          <HumanVerification onVerified={setHumanVerified} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       {/* Trainer Preview Notice */}
@@ -230,7 +260,30 @@ export default function DashboardPage() {
         {steps.map((step) => {
           const Icon = step.icon;
           const isCurrent = step.unlocked && !step.done;
-          return (
+          if (mounted && !humanVerified) {
+    return (
+      <div className="mx-auto max-w-md space-y-5 py-10">
+        <div className="text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-slate-950 bg-lplate text-3xl font-black text-slate-950 shadow-glowYellow">
+            <ShieldCheck className="h-7 w-7 text-slate-950" />
+          </div>
+          <h1 className="mt-4 text-2xl font-black tracking-tight text-white">
+            Quick Human Check
+          </h1>
+          <p className="mt-1.5 text-xs text-slate-400">
+            Verify you&apos;re human to enter DriveReady AU and start your
+            4-step Australian driving path.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-800 bg-road-card p-6">
+          <HumanVerification onVerified={setHumanVerified} />
+        </div>
+      </div>
+    );
+  }
+
+  return (
             <div
               key={step.num}
               className={`rounded-2xl border-2 p-5 transition-all ${

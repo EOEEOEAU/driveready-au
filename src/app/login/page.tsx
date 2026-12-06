@@ -13,6 +13,7 @@ import {
   IdentityProviderStatus,
   startNetlifyGoogleOAuth,
 } from "@/lib/googleAuth";
+import { HumanVerification } from "@/components/ui/HumanVerification";
 
 function GoogleLogo() {
   return (
@@ -47,12 +48,17 @@ function LoginContent() {
   });
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleNotice, setGoogleNotice] = useState<string | null>(null);
+  const [humanVerified, setHumanVerified] = useState(false);
 
   useEffect(() => {
     fetchNetlifyIdentityStatus().then((st) => setIdentityStatus(st));
   }, []);
 
   const handleGoogleContinue = async () => {
+    if (!humanVerified) {
+      setGoogleNotice("Please complete the Human Verification Check first.");
+      return;
+    }
     setGoogleNotice(null);
     setGoogleBusy(true);
     try {
@@ -98,19 +104,29 @@ function LoginContent() {
 
       {/* Single Clean Google-Only Sign Up / Sign In Card */}
       <div className="space-y-5 rounded-2xl border border-slate-800 bg-road-card p-6 sm:p-7">
-        <button
-          type="button"
-          disabled={googleBusy}
-          onClick={handleGoogleContinue}
-          className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-5 py-3.5 text-sm font-black text-slate-900 shadow-md transition-all hover:bg-slate-100 disabled:opacity-60"
-        >
-          <GoogleLogo />
-          <span>
-            {googleBusy
-              ? "Redirecting to Google..."
-              : "Continue with Google"}
-          </span>
-        </button>
+        <HumanVerification onVerified={setHumanVerified} />
+
+        <div className="space-y-2">
+          <button
+            type="button"
+            disabled={googleBusy || !humanVerified}
+            onClick={handleGoogleContinue}
+            className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-5 py-3.5 text-sm font-black text-slate-900 shadow-md transition-all hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <GoogleLogo />
+            <span>
+              {googleBusy
+                ? "Redirecting to Google..."
+                : "Continue with Google"}
+            </span>
+          </button>
+
+          {!humanVerified && (
+            <p className="text-center text-[11px] font-semibold text-amber-300">
+              Complete the Human Verification Check above to enable Google Sign-In.
+            </p>
+          )}
+        </div>
 
         {identityStatus.checked && identityStatus.googleEnabled && (
           <p className="text-center text-xs font-bold text-green-400">
