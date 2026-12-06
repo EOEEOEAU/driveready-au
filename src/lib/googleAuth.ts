@@ -1,27 +1,4 @@
 import type { Settings } from "@netlify/identity";
-import { UserRole } from "./storage";
-
-const PENDING_GOOGLE_ROLE_KEY = "driveready_pending_google_role";
-
-export function savePendingGoogleRole(role: UserRole): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.setItem(PENDING_GOOGLE_ROLE_KEY, role);
-  } catch {
-    // ignore
-  }
-}
-
-export function consumePendingGoogleRole(): UserRole {
-  if (typeof window === "undefined") return "student";
-  try {
-    const val = window.sessionStorage.getItem(PENDING_GOOGLE_ROLE_KEY);
-    window.sessionStorage.removeItem(PENDING_GOOGLE_ROLE_KEY);
-    return val === "trainer" ? "trainer" : "student";
-  } catch {
-    return "student";
-  }
-}
 
 export function isLocalhostRuntime(): boolean {
   if (typeof window === "undefined") return true;
@@ -38,8 +15,7 @@ export interface IdentityProviderStatus {
 }
 
 /**
- * Calls @netlify/identity getSettings() at startup to inspect real enabled providers
- * (never hard-codes provider availability).
+ * Calls @netlify/identity getSettings() at startup to inspect real enabled providers.
  */
 export async function fetchNetlifyIdentityStatus(): Promise<IdentityProviderStatus> {
   if (isLocalhostRuntime()) {
@@ -74,9 +50,9 @@ export async function fetchNetlifyIdentityStatus(): Promise<IdentityProviderStat
 
 /**
  * Starts real Google OAuth redirect via @netlify/identity oauthLogin('google').
- * Returns { started: true } if redirecting, or { started: false, reason } if Identity/Google isn't enabled.
+ * Role (Student vs Driving Trainer) is resolved automatically by email address after callback.
  */
-export async function startNetlifyGoogleOAuth(role: UserRole): Promise<{
+export async function startNetlifyGoogleOAuth(): Promise<{
   started: boolean;
   reason?: "localhost" | "identity-disabled" | "google-disabled" | "error";
 }> {
@@ -91,7 +67,6 @@ export async function startNetlifyGoogleOAuth(role: UserRole): Promise<{
     if (!status.googleEnabled) {
       return { started: false, reason: "google-disabled" };
     }
-    savePendingGoogleRole(role);
     const idMod = await import("@netlify/identity");
     idMod.oauthLogin("google");
     return { started: true };
@@ -107,7 +82,7 @@ export async function startNetlifyGoogleOAuth(role: UserRole): Promise<{
 export async function completeNetlifyAuthCallback(): Promise<{
   email: string;
   name: string;
-  role: UserRole;
+  identityRoles?: string[];
 } | null> {
   if (isLocalhostRuntime()) return null;
   try {
@@ -122,8 +97,11 @@ export async function completeNetlifyAuthCallback(): Promise<{
         : "") ||
       user.email.split("@")[0] ||
       "Google User";
-    const role = consumePendingGoogleRole();
-    return { email: user.email, name, role };
+    return {
+      email: user.email,
+      name,
+      identityRoles: user.roles,
+    };
   } catch {
     return null;
   }

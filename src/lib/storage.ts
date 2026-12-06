@@ -480,6 +480,30 @@ const VALID_REDEEM_CODES: Record<string, { tier: UserRole; label: string }> = {
   "DRAU-TRN-7Z4G-9L2F": { tier: "trainer", label: "Trainer Full Pro Access" },
 };
 
+export const TRAINER_EMAIL_ALLOWLIST: string[] = [
+  "trainer@driveready.au",
+  "eoeeoeau@gmail.com",
+];
+
+export function resolveRoleForEmail(
+  email: string,
+  registeredAccounts: RegisteredAccount[],
+  identityRoles?: string[]
+): UserRole {
+  const clean = email.trim().toLowerCase();
+  if (identityRoles?.some((r) => r.toLowerCase() === "trainer" || r.toLowerCase() === "admin")) {
+    return "trainer";
+  }
+  if (TRAINER_EMAIL_ALLOWLIST.includes(clean)) {
+    return "trainer";
+  }
+  const existing = registeredAccounts.find(
+    (a) => a.email.toLowerCase() === clean
+  );
+  if (existing) return existing.role;
+  return "student";
+}
+
 export interface LocalDriveReadyState {
   authUser: AuthUser | null;
   registeredAccounts: RegisteredAccount[];
@@ -2329,8 +2353,20 @@ export const driveReadyRepo = {
       label: entry.label,
       redeemedAt: new Date().toISOString(),
     };
+    // If a signed-in user redeems a Trainer code, promote their account role to trainer
+    const nextAuthUser =
+      current.authUser && entry.tier === "trainer"
+        ? {
+            ...current.authUser,
+            role: "trainer" as UserRole,
+            instructorLicenceNo:
+              current.authUser.instructorLicenceNo || "AU-DI-PRO",
+          }
+        : current.authUser;
+
     const updated: LocalDriveReadyState = {
       ...current,
+      authUser: nextAuthUser,
       redeemedAccess: redeemed,
       redeemedCodesUsed: [...current.redeemedCodesUsed, code],
       globalTrialCooldownUntil: null,
@@ -2341,26 +2377,34 @@ export const driveReadyRepo = {
   },
 
   loginOrSignUpWithGoogle(input: {
-    role: UserRole;
+    role?: UserRole;
     name: string;
     email: string;
+    identityRoles?: string[];
     stateCode?: SpecificAUState;
     knowledgeLevel?: KnowledgeLevel;
     instructorLicenceNo?: string;
   }): LocalDriveReadyState {
     const current = readLocalState();
     const cleanEmail = input.email.trim().toLowerCase();
+    const resolvedRole: UserRole =
+      input.role ??
+      resolveRoleForEmail(
+        cleanEmail,
+        current.registeredAccounts,
+        input.identityRoles
+      );
     const cleanName =
       input.name.trim() || cleanEmail.split("@")[0] || "Google User";
     const existingAcc = current.registeredAccounts.find(
-      (a) => a.email.toLowerCase() === cleanEmail && a.role === input.role
+      (a) => a.email.toLowerCase() === cleanEmail
     );
 
     let students = [...current.students];
     let registeredAccounts = [...current.registeredAccounts];
     let linkedStudentId = existingAcc?.studentId;
 
-    if (input.role === "student" && !linkedStudentId) {
+    if (resolvedRole === "student" && !linkedStudentId) {
       const newStudent: TrainerStudent = {
         id: `stu-${Date.now()}`,
         name: cleanName,
@@ -2384,7 +2428,7 @@ export const driveReadyRepo = {
       registeredAccounts = [
         {
           id: `acc-g-${Date.now()}`,
-          role: input.role,
+          role: resolvedRole,
           name: cleanName,
           email: cleanEmail,
           password: `google-oauth-${Date.now()}`,
@@ -2392,8 +2436,8 @@ export const driveReadyRepo = {
           knowledgeLevel: input.knowledgeLevel ?? "zero",
           studentId: linkedStudentId,
           instructorLicenceNo:
-            input.role === "trainer"
-              ? input.instructorLicenceNo?.trim() || "AU-DI-GOOGLE"
+            resolvedRole === "trainer"
+              ? input.instructorLicenceNo?.trim() || "WA-DI-48291"
               : undefined,
           createdAt: new Date().toISOString(),
         },
@@ -2402,15 +2446,15 @@ export const driveReadyRepo = {
     }
 
     const authUser: AuthUser = {
-      role: input.role,
+      role: resolvedRole,
       name: existingAcc?.name ?? cleanName,
       email: cleanEmail,
       provider: "google",
       studentId: linkedStudentId,
       instructorLicenceNo:
         existingAcc?.instructorLicenceNo ??
-        (input.role === "trainer"
-          ? input.instructorLicenceNo?.trim() || "AU-DI-GOOGLE"
+        (resolvedRole === "trainer"
+          ? input.instructorLicenceNo?.trim() || "WA-DI-48291"
           : undefined),
       knowledgeLevel: existingAcc?.knowledgeLevel ?? input.knowledgeLevel ?? "zero",
       loggedInAt: new Date().toISOString(),
@@ -2423,7 +2467,7 @@ export const driveReadyRepo = {
       students,
       activeStudentId: linkedStudentId ?? current.activeStudentId,
       selectedState:
-        input.role === "student"
+        resolvedRole === "student"
           ? input.stateCode ?? existingAcc?.stateCode ?? current.selectedState
           : current.selectedState,
     };

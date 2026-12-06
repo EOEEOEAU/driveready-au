@@ -58,16 +58,18 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
       if (oauthUser) {
         const next = driveReadyRepo.loginOrSignUpWithGoogle({
-          role: oauthUser.role,
           name: oauthUser.name,
           email: oauthUser.email,
+          identityRoles: oauthUser.identityRoles,
         });
         setAuthUser(next.authUser);
         setRedeemed(next.redeemedAccess);
         setTrial(driveReadyRepo.getGlobalTrialStatus());
         setChecked(true);
         if (pathname === "/login") {
-          router.replace(oauthUser.role === "trainer" ? "/trainer" : "/");
+          router.replace(
+            next.authUser?.role === "trainer" ? "/trainer" : "/"
+          );
         }
         return;
       }
