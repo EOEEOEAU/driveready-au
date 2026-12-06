@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   Crown,
+  ExternalLink,
   GraduationCap,
   LogIn,
   ShieldCheck,
@@ -14,9 +15,12 @@ import {
 } from "lucide-react";
 import { AU_STATE_LIST, SpecificAUState } from "@/data/states";
 import { driveReadyRepo, KnowledgeLevel, UserRole } from "@/lib/storage";
-import { startNetlifyGoogleOAuth } from "@/lib/googleAuth";
+import {
+  fetchNetlifyIdentityStatus,
+  IdentityProviderStatus,
+  startNetlifyGoogleOAuth,
+} from "@/lib/googleAuth";
 import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
 
 function GoogleLogo() {
   return (
@@ -59,11 +63,16 @@ function LoginContent() {
   const [password, setPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Google Sign-In state
+  // Real Netlify Identity Google OAuth status (queried via getSettings())
+  const [identityStatus, setIdentityStatus] = useState<IdentityProviderStatus>({
+    checked: false,
+    identityEnabled: false,
+    googleEnabled: false,
+    disableSignup: false,
+    isLocalhost: false,
+  });
   const [googleBusy, setGoogleBusy] = useState(false);
-  const [googleModalOpen, setGoogleModalOpen] = useState(false);
-  const [googleEmail, setGoogleEmail] = useState("");
-  const [googleName, setGoogleName] = useState("");
+  const [googleNotice, setGoogleNotice] = useState<string | null>(null);
 
   // Student Sign Up options
   const [studentState, setStudentState] = useState<SpecificAUState>("WA");
@@ -75,6 +84,7 @@ function LoginContent() {
   useEffect(() => {
     const loaded = driveReadyRepo.getState();
     setStudentState(loaded.selectedState);
+    fetchNetlifyIdentityStatus().then((st) => setIdentityStatus(st));
   }, []);
 
   const routeAfterAuth = (userRole: UserRole, level?: KnowledgeLevel) => {
@@ -100,6 +110,7 @@ function LoginContent() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setGoogleNotice(null);
 
     if (authMode === "signup") {
       const res = driveReadyRepo.signUpAccount({
@@ -128,33 +139,32 @@ function LoginContent() {
 
   const handleGoogleClick = async () => {
     setErrorMsg(null);
+    setGoogleNotice(null);
     setGoogleBusy(true);
     try {
-      // Uses real @netlify/identity Google OAuth when deployed on Netlify with Identity enabled
-      const redirected = await startNetlifyGoogleOAuth(role);
-      if (!redirected) {
-        setGoogleEmail("");
-        setGoogleName("");
-        setGoogleModalOpen(true);
+      const res = await startNetlifyGoogleOAuth(role);
+      if (!res.started) {
+        if (res.reason === "localhost") {
+          setGoogleNotice(
+            "Real Google OAuth via Netlify Identity runs on https://drivereadyau.netlify.app (Netlify Identity does not run on localhost)."
+          );
+        } else if (res.reason === "identity-disabled") {
+          setGoogleNotice(
+            "Netlify Identity is not enabled yet. Enable Identity & Google External Provider in your Netlify project dashboard."
+          );
+        } else if (res.reason === "google-disabled") {
+          setGoogleNotice(
+            "Google external provider is not enabled yet in Netlify Identity settings."
+          );
+        } else {
+          setGoogleNotice(
+            "Unable to start Google OAuth right now. Check Netlify Identity settings or sign in with email below."
+          );
+        }
       }
     } finally {
       setGoogleBusy(false);
     }
-  };
-
-  const handleConfirmGoogleModal = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!googleEmail.trim()) return;
-    driveReadyRepo.loginOrSignUpWithGoogle({
-      role,
-      name: googleName.trim() || googleEmail.split("@")[0],
-      email: googleEmail.trim(),
-      stateCode: studentState,
-      knowledgeLevel,
-      instructorLicenceNo: trainerLicence,
-    });
-    setGoogleModalOpen(false);
-    routeAfterAuth(role, knowledgeLevel);
   };
 
   return (
@@ -241,7 +251,7 @@ function LoginContent() {
           </button>
         </div>
 
-        {/* Continue with Google Button */}
+        {/* Real Google OAuth Button (powered by @netlify/identity) */}
         <button
           type="button"
           disabled={googleBusy}
@@ -251,12 +261,36 @@ function LoginContent() {
           <GoogleLogo />
           <span>
             {googleBusy
-              ? "Connecting to Google..."
+              ? "Redirecting to Google..."
               : `${
                   authMode === "signup" ? "Sign up" : "Sign in"
                 } with Google (${role === "trainer" ? "Trainer" : "Student"})`}
           </span>
         </button>
+
+        {identityStatus.checked &&
+          identityStatus.googleEnabled && (
+            <p className="text-center text-[10px] font-semibold text-green-400">
+              ✓ Google OAuth active via Netlify Identity
+            </p>
+          )}
+
+        {googleNotice && (
+          <div className="rounded-xl border border-lplate/40 bg-lplate/10 p-3 text-[11px] leading-relaxed text-lplate">
+            <p>{googleNotice}</p>
+            {!identityStatus.isLocalhost && (
+              <a
+                href="https://app.netlify.com/projects/drivereadyau/identity"
+                target="_blank"
+                rel="noreferrer"
+                className="mt-1.5 inline-flex items-center gap-1 font-bold underline"
+              >
+                Open Netlify Identity Settings
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+          </div>
+        )}
 
         <div className="flex items-center gap-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">
           <div className="h-px flex-1 bg-slate-800" />
@@ -418,55 +452,6 @@ function LoginContent() {
           View Student &amp; Trainer Subscription Plans (Full Theory + 2D Sim) →
         </Link>
       </div>
-
-      {/* Google Account Sign-In Modal (Local Dev / Pre-Identity Setup) */}
-      <Modal
-        open={googleModalOpen}
-        onClose={() => setGoogleModalOpen(false)}
-        title={`Continue with Google (${role === "trainer" ? "Trainer" : "Student"})`}
-      >
-        <form onSubmit={handleConfirmGoogleModal} className="space-y-3.5">
-          <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs text-slate-300">
-            <GoogleLogo />
-            <span>
-              Choose or enter your Google account to{" "}
-              {authMode === "signup" ? "sign up" : "sign in"} as a{" "}
-              <strong className="text-white">{role}</strong>.
-            </span>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-bold text-slate-300">
-              Google Name
-            </label>
-            <input
-              type="text"
-              required
-              value={googleName}
-              onChange={(e) => setGoogleName(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-bold text-slate-300">
-              Google Email
-            </label>
-            <input
-              type="email"
-              required
-              value={googleEmail}
-              onChange={(e) => setGoogleEmail(e.target.value)}
-              placeholder="yourname@gmail.com"
-              className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
-            />
-          </div>
-
-          <Button type="submit" variant="primary" className="w-full">
-            Continue with Google Account →
-          </Button>
-        </form>
-      </Modal>
     </div>
   );
 }

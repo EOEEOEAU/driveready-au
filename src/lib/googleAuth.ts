@@ -1,3 +1,4 @@
+import type { Settings } from "@netlify/identity";
 import { UserRole } from "./storage";
 
 const PENDING_GOOGLE_ROLE_KEY = "driveready_pending_google_role";
@@ -28,44 +29,80 @@ export function isLocalhostRuntime(): boolean {
   return h === "localhost" || h === "127.0.0.1" || h.startsWith("192.168.");
 }
 
+export interface IdentityProviderStatus {
+  checked: boolean;
+  identityEnabled: boolean;
+  googleEnabled: boolean;
+  disableSignup: boolean;
+  isLocalhost: boolean;
+}
+
 /**
- * Checks whether Netlify Identity with Google external provider is enabled
- * on the current deployed Netlify site (never runs on localhost).
+ * Calls @netlify/identity getSettings() at startup to inspect real enabled providers
+ * (never hard-codes provider availability).
  */
-export async function checkNetlifyGoogleAvailable(): Promise<boolean> {
-  if (isLocalhostRuntime()) return false;
+export async function fetchNetlifyIdentityStatus(): Promise<IdentityProviderStatus> {
+  if (isLocalhostRuntime()) {
+    return {
+      checked: true,
+      identityEnabled: false,
+      googleEnabled: false,
+      disableSignup: false,
+      isLocalhost: true,
+    };
+  }
   try {
     const idMod = await import("@netlify/identity");
-    const settings = (await idMod.getSettings()) as {
-      external?: { google?: boolean };
+    const settings: Settings = await idMod.getSettings();
+    return {
+      checked: true,
+      identityEnabled: true,
+      googleEnabled: Boolean(settings.providers?.google),
+      disableSignup: Boolean(settings.disableSignup),
+      isLocalhost: false,
     };
-    return Boolean(settings?.external?.google);
   } catch {
-    return false;
+    return {
+      checked: true,
+      identityEnabled: false,
+      googleEnabled: false,
+      disableSignup: false,
+      isLocalhost: false,
+    };
   }
 }
 
 /**
- * Starts Netlify Identity Google OAuth redirect when available on Netlify.
- * Returns true if browser redirect started, false if caller should show local Google sign-in modal.
+ * Starts real Google OAuth redirect via @netlify/identity oauthLogin('google').
+ * Returns { started: true } if redirecting, or { started: false, reason } if Identity/Google isn't enabled.
  */
-export async function startNetlifyGoogleOAuth(role: UserRole): Promise<boolean> {
-  if (isLocalhostRuntime()) return false;
+export async function startNetlifyGoogleOAuth(role: UserRole): Promise<{
+  started: boolean;
+  reason?: "localhost" | "identity-disabled" | "google-disabled" | "error";
+}> {
+  if (isLocalhostRuntime()) {
+    return { started: false, reason: "localhost" };
+  }
   try {
-    const available = await checkNetlifyGoogleAvailable();
-    if (!available) return false;
+    const status = await fetchNetlifyIdentityStatus();
+    if (!status.identityEnabled) {
+      return { started: false, reason: "identity-disabled" };
+    }
+    if (!status.googleEnabled) {
+      return { started: false, reason: "google-disabled" };
+    }
     savePendingGoogleRole(role);
     const idMod = await import("@netlify/identity");
-    await idMod.oauthLogin("google");
-    return true;
+    idMod.oauthLogin("google");
+    return { started: true };
   } catch {
-    return false;
+    return { started: false, reason: "error" };
   }
 }
 
 /**
  * Mandatory callback handler for Netlify Identity OAuth redirects.
- * Call on landing/app mount to complete Google OAuth sign-in.
+ * Runs early in AuthGate on page load to complete Google OAuth sign-up / sign-in.
  */
 export async function completeNetlifyAuthCallback(): Promise<{
   email: string;
@@ -78,12 +115,29 @@ export async function completeNetlifyAuthCallback(): Promise<{
     const result = await idMod.handleAuthCallback();
     const user = result?.user ?? (await idMod.getUser());
     if (!user || !user.email) return null;
-    const meta = (user as { user_metadata?: { full_name?: string } })
-      .user_metadata;
-    const name = meta?.full_name || user.email.split("@")[0] || "Google User";
+    const name =
+      user.name ||
+      (typeof user.userMetadata?.full_name === "string"
+        ? user.userMetadata.full_name
+        : "") ||
+      user.email.split("@")[0] ||
+      "Google User";
     const role = consumePendingGoogleRole();
     return { email: user.email, name, role };
   } catch {
     return null;
+  }
+}
+
+/**
+ * Logs out of Netlify Identity (clears nf_jwt & nf_refresh cookies) when running on Netlify.
+ */
+export async function logoutNetlifyIdentity(): Promise<void> {
+  if (isLocalhostRuntime()) return;
+  try {
+    const idMod = await import("@netlify/identity");
+    await idMod.logout();
+  } catch {
+    // Ignore if Identity session wasn't active
   }
 }

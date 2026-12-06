@@ -15,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import { AuthUser, driveReadyRepo } from "@/lib/storage";
+import { logoutNetlifyIdentity } from "@/lib/googleAuth";
 
 const STUDENT_NAV = [
   { href: "/", label: "Dashboard", icon: Gauge, match: (p: string) => p === "/" },
@@ -90,7 +91,8 @@ export function AppNav() {
   const navItems = isTrainer ? TRAINER_NAV : STUDENT_NAV;
   const homeHref = isSignedIn ? (isTrainer ? "/trainer" : "/") : "/login";
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await logoutNetlifyIdentity();
     driveReadyRepo.logout();
     setAuthUser(null);
     router.replace("/login");
