@@ -111,7 +111,7 @@ function SimulatorContent() {
               Driving Simulator
             </h1>
             <p className="text-xs text-slate-400">
-              {appState.selectedState} · Curving Roads, Timed Turns &amp; Head Cam
+              {appState.selectedState} · Hand Gestures, Touch Pedals &amp; Head Cam
             </p>
           </div>
         </div>
@@ -143,9 +143,9 @@ function SimulatorContent() {
         </div>
       </div>
 
-      {/* Compact Single-Row Scenario Pill Selector */}
+      {/* Compact Mobile-Scrollable Scenario Pill Selector */}
       {activeTab === "road-mock" ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
           {SIM_SCENARIOS.map((sc) => {
             const active = sc.id === roadScenarioId;
             const passed = hasPassedScenario(sc.id);
@@ -153,7 +153,7 @@ function SimulatorContent() {
               <button
                 key={sc.id}
                 onClick={() => setRoadScenarioId(sc.id)}
-                className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition-all ${
+                className={`inline-flex flex-shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-bold transition-all ${
                   active
                     ? "border-highway bg-highway/15 text-white"
                     : "border-slate-800 bg-road-card text-slate-300 hover:border-slate-600"
@@ -171,7 +171,7 @@ function SimulatorContent() {
           })}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
           {HPT_SCENARIOS.map((sc) => {
             const active = sc.id === hptScenarioId;
             const passed = hasPassedScenario(sc.id);
@@ -179,7 +179,7 @@ function SimulatorContent() {
               <button
                 key={sc.id}
                 onClick={() => setHptScenarioId(sc.id)}
-                className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition-all ${
+                className={`inline-flex flex-shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-bold transition-all ${
                   active
                     ? "border-lplate bg-lplate/15 text-lplate"
                     : "border-slate-800 bg-road-card text-slate-300 hover:border-slate-600"

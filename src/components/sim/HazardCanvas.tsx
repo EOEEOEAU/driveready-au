@@ -892,10 +892,11 @@ export function HazardCanvas({
             type="button"
             onClick={handleReact}
             disabled={phase !== "running"}
-            className="flex h-16 flex-1 items-center justify-center gap-3 rounded-2xl border-2 border-pplate bg-gradient-to-r from-pplate to-rose-600 text-base font-black tracking-wide text-white shadow-glowRed transition-all active:scale-[0.98] disabled:opacity-40"
+            className="flex h-16 flex-1 select-none touch-none items-center justify-center gap-2 rounded-2xl border-2 border-pplate bg-gradient-to-r from-pplate to-rose-600 px-3 text-sm font-black tracking-wide text-white shadow-glowRed transition-all active:scale-[0.98] disabled:opacity-40 sm:gap-3 sm:text-base"
           >
-            <AlertTriangle className="h-6 w-6" />
-            <span>REACT TO HAZARD! (SPACE / S / TAP)</span>
+            <AlertTriangle className="h-5 w-5 flex-shrink-0 sm:h-6 sm:w-6" />
+            <span className="sm:hidden">TAP TO REACT TO HAZARD!</span>
+            <span className="hidden sm:inline">REACT TO HAZARD! (SPACE / S / TAP)</span>
           </button>
           <button
             type="button"

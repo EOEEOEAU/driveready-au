@@ -7,6 +7,8 @@ import {
   ArrowRight,
   ArrowUp,
   Camera,
+  Eye,
+  Hand,
   Play,
   RotateCcw,
 } from "lucide-react";
@@ -18,7 +20,9 @@ import {
 } from "@/lib/pdaScoring";
 import { AssessorHUD, LiveTelemetry, LiveWarningAlert } from "./AssessorHUD";
 import { HeadCamOverlay } from "./HeadCamOverlay";
+import { HandGestureOverlay } from "./HandGestureOverlay";
 import { HeadLookZone, HeadPoseReading } from "@/lib/headTracker";
+import { HandGestureCommand, HandGestureReading } from "@/lib/handGestureTracker";
 import { Button } from "@/components/ui/Button";
 import { DrivingSoundEngine } from "@/lib/simAudio";
 
@@ -239,6 +243,17 @@ export function DrivingCanvas({
   const [muted, setMuted] = useState(false);
   const [headCamEnabled, setHeadCamEnabled] = useState(false);
   const headCamEnabledRef = useRef(false);
+  const [handGestureEnabled, setHandGestureEnabled] = useState(false);
+  const handGestureEnabledRef = useRef(false);
+  const [activeGesture, setActiveGesture] =
+    useState<HandGestureCommand>("neutral");
+  const gestureRef = useRef({
+    gas: false,
+    brake: false,
+    left: false,
+    right: false,
+    command: "neutral" as HandGestureCommand,
+  });
   const [autoSignalEnabled, setAutoSignalEnabled] = useState(true);
   const autoSignalEnabledRef = useRef(true);
   const [headZone, setHeadZone] = useState<HeadLookZone>("center");
@@ -523,6 +538,73 @@ export function DrivingCanvas({
   }, []);
 
   useEffect(() => {
+    handGestureEnabledRef.current = handGestureEnabled;
+  }, [handGestureEnabled]);
+
+  const handleToggleHandGesture = useCallback(() => {
+    setHandGestureEnabled((prev) => {
+      const next = !prev;
+      if (next) {
+        // Mobile browsers only allow one active front-camera stream at a time
+        setHeadCamEnabled(false);
+      } else {
+        gestureRef.current = {
+          gas: false,
+          brake: false,
+          left: false,
+          right: false,
+          command: "neutral",
+        };
+        setActiveGesture("neutral");
+      }
+      return next;
+    });
+  }, []);
+
+  const handleToggleHeadCam = useCallback(() => {
+    setHeadCamEnabled((prev) => {
+      const next = !prev;
+      if (next) {
+        setHandGestureEnabled(false);
+        gestureRef.current = {
+          gas: false,
+          brake: false,
+          left: false,
+          right: false,
+          command: "neutral",
+        };
+        setActiveGesture("neutral");
+      }
+      return next;
+    });
+  }, []);
+
+  const handleHandGestureUpdate = useCallback((reading: HandGestureReading) => {
+    const cmd = reading.command;
+    setActiveGesture(cmd);
+
+    // Auto-start drive when user shows Stone (Fist) in ready state
+    if (cmd === "accelerate" && runStateRef.current === "ready") {
+      runStateRef.current = "running";
+      setRunState("running");
+      soundRef.current.startEngine();
+    }
+
+    // Two Hands Stop also logs a rear-mirror glance in hands-free mobile mode
+    if (cmd === "stop" && runStateRef.current === "running") {
+      simRef.current.lastMirrorSec = simRef.current.elapsedSec;
+    }
+
+    gestureRef.current = {
+      gas: cmd === "accelerate",
+      brake: cmd === "stop",
+      left: cmd === "left",
+      right: cmd === "right",
+      command: cmd,
+    };
+  }, []);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const code = e.code;
       if (
@@ -642,15 +724,29 @@ export function DrivingCanvas({
         s.indicatorBlinkOn = false;
       }
 
-      // Smooth responsive Gas & Brake
-      if (keysRef.current.gas) {
+      // Smooth responsive Gas & Brake (Keyboard + Mobile Touch + Camera Hand Gestures)
+      const gasPressed = keysRef.current.gas || gestureRef.current.gas;
+      const brakePressed = keysRef.current.brake || gestureRef.current.brake;
+      const leftPressed = keysRef.current.left || gestureRef.current.left;
+      const rightPressed = keysRef.current.right || gestureRef.current.right;
+      const gestureTurnCruise =
+        !brakePressed &&
+        !gasPressed &&
+        (gestureRef.current.left || gestureRef.current.right) &&
+        s.speedKmh < 24;
+
+      if (gasPressed) {
         s.speedKmh = Math.min(76, s.speedKmh + 34 * dt);
-      } else if (keysRef.current.brake) {
+      } else if (brakePressed) {
         if (s.speedKmh > 28 && s.elapsedSec - s.lastBrakeSfxSec > 1.1) {
           s.lastBrakeSfxSec = s.elapsedSec;
           soundRef.current.playBrakeScreech(190);
         }
-        if (s.speedKmh > 20 && s.elapsedSec - s.lastMirrorSec > 4.5) {
+        if (
+          !handGestureEnabledRef.current &&
+          s.speedKmh > 20 &&
+          s.elapsedSec - s.lastMirrorSec > 4.5
+        ) {
           assessor.recordBrakedWithoutMirror(s.elapsedSec);
           if (s.elapsedSec - s.lastCautionAlarmSec > 2.5) {
             s.lastCautionAlarmSec = s.elapsedSec;
@@ -660,11 +756,13 @@ export function DrivingCanvas({
               title: "MIRROR GLANCE REMINDER",
               detail: headCamEnabledRef.current
                 ? "Glance UP at the Rear-View Mirror before braking!"
-                : "Click the Rear-View Mirror (or tap M) before braking!",
+                : "Tap the Rear-View Mirror before braking!",
             });
           }
         }
         s.speedKmh = Math.max(0, s.speedKmh - 62 * dt);
+      } else if (gestureTurnCruise) {
+        s.speedKmh = Math.min(24, s.speedKmh + 20 * dt);
       } else {
         s.speedKmh = Math.max(0, s.speedKmh - 10 * dt);
       }
@@ -672,8 +770,7 @@ export function DrivingCanvas({
       soundRef.current.updateEngine(s.speedKmh);
 
       // Intuitive Arcade/Sim Lane Steering + Real Curve Centrifugal Force!
-      const steerInput =
-        (keysRef.current.right ? 1 : 0) - (keysRef.current.left ? 1 : 0);
+      const steerInput = (rightPressed ? 1 : 0) - (leftPressed ? 1 : 0);
       s.steerVisual += (steerInput - s.steerVisual) * Math.min(1, dt * 10);
 
       // Compute active & upcoming scenario turns
@@ -2259,9 +2356,11 @@ export function DrivingCanvas({
       ctx.fillStyle = "#94A3B8";
       ctx.font = "10px monospace";
       ctx.fillText(
-        headCamEnabledRef.current
-          ? "W/S Pedals · A/D Steer · Move Head"
-          : "W/S Pedals · A/D Steer · Click Mirrors",
+        handGestureEnabledRef.current
+          ? "Stone=Gas · L/R Hand · 2-Hand=Stop"
+          : headCamEnabledRef.current
+          ? "Touch/Keys · Move Head to Check"
+          : "Touch/Gestures · Tap Mirrors",
         154,
         DASH_Y + 74
       );
@@ -2348,15 +2447,17 @@ export function DrivingCanvas({
         runState={runState}
         muted={muted}
         headCamEnabled={headCamEnabled}
+        handGestureEnabled={handGestureEnabled}
         autoSignalEnabled={autoSignalEnabled}
         onToggleMute={() => setMuted((m) => !m)}
-        onToggleHeadCam={() => setHeadCamEnabled((v) => !v)}
+        onToggleHeadCam={handleToggleHeadCam}
+        onToggleHandGesture={handleToggleHandGesture}
         onToggleAutoSignal={() => setAutoSignalEnabled((v) => !v)}
         onRestart={() => resetWorld(true)}
         onNextScenario={onNextScenario}
       />
 
-      {/* First-Person Cockpit Windscreen Viewport + Floating Head-Cam Sensor */}
+      {/* First-Person Cockpit Windscreen Viewport + Floating Camera Sensors */}
       <div className="relative overflow-hidden rounded-2xl border-2 border-slate-700 bg-slate-950 shadow-2xl">
         <canvas
           ref={canvasRef}
@@ -2373,111 +2474,237 @@ export function DrivingCanvas({
           onZoneTriggered={handleHeadZoneTriggered}
         />
 
+        {/* Real-Time Front-Camera Hand Gesture Driving Sensor */}
+        <HandGestureOverlay
+          enabled={handGestureEnabled}
+          onGestureUpdate={handleHandGestureUpdate}
+        />
+
         {runState === "ready" && (
-          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/75 p-6 text-center backdrop-blur-[2px]">
-            <span className="rounded-full border border-lplate/40 bg-lplate/15 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-lplate">
+          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center overflow-y-auto bg-slate-950/82 p-4 text-center backdrop-blur-[2px] sm:p-6">
+            <span className="rounded-full border border-lplate/40 bg-lplate/15 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-lplate sm:text-[11px]">
               {scenarioMeta.badge} · WINDSCREEN VIEW
             </span>
-            <h2 className="mt-2 text-2xl font-black text-white">
+            <h2 className="mt-2 text-lg font-black text-white sm:text-2xl">
               {scenarioMeta.title}
             </h2>
-            <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-300">
-              Drive with just arrow keys / WASD. Turn on{" "}
-              <strong className="text-lplate">Head Cam</strong> to check the
-              Rear-View Mirror (look up) and Blind Spots (turn head left/right)
-              naturally!
+            <p className="mt-1.5 max-w-md text-[11px] leading-relaxed text-slate-300 sm:text-xs">
+              Drive hands-free on mobile with{" "}
+              <strong className="text-lplate">Hand Gestures</strong> (✊ Stone =
+              Gas · 🖐️ Left/Right Hand = Turn · ✋✋ Two Hands = Stop) or use
+              on-screen touch pedals!
             </p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <Button
                 variant="primary"
-                size="lg"
+                size="md"
                 onClick={() => {
+                  setHeadCamEnabled(false);
+                  setHandGestureEnabled(true);
+                  resetWorld(true);
+                }}
+              >
+                <Hand className="h-4 w-4" />
+                Start with Hand Gestures
+              </Button>
+              <Button
+                variant="success"
+                size="md"
+                onClick={() => {
+                  setHandGestureEnabled(false);
                   setHeadCamEnabled(true);
                   resetWorld(true);
                 }}
               >
-                <Camera className="h-5 w-5" />
-                Start with Head Cam
+                <Camera className="h-4 w-4" />
+                Head Cam
               </Button>
               <Button
                 variant="secondary"
-                size="lg"
+                size="md"
                 onClick={() => resetWorld(true)}
               >
                 <Play className="h-4 w-4" />
-                Start Without Cam
+                Touch / Keys
               </Button>
             </div>
-            <p className="mt-3 font-mono text-[11px] text-slate-400">
-              ↑/W Gas · ↓/S Brake · ←/→ or A/D Steer · Move Head (or click
-              mirrors) to Look
-            </p>
+            <div className="mt-3 grid grid-cols-2 gap-1.5 text-[10px] font-bold text-slate-200 sm:flex sm:flex-wrap sm:justify-center sm:gap-2">
+              <span className="rounded-lg border border-highway/50 bg-highway/15 px-2 py-1 text-green-300">
+                ✊ Stone = Accelerate
+              </span>
+              <span className="rounded-lg border border-lplate/50 bg-lplate/15 px-2 py-1 text-lplate">
+                ⬅ Left Hand = Left
+              </span>
+              <span className="rounded-lg border border-sky-400/50 bg-sky-500/15 px-2 py-1 text-sky-300">
+                ➡ Right Hand = Right
+              </span>
+              <span className="rounded-lg border border-pplate/50 bg-pplate/15 px-2 py-1 text-rose-300">
+                ✋✋ Two Hands = Stop
+              </span>
+            </div>
           </div>
         )}
       </div>
 
-      {/* Ultra-Simple 4-Control Driving Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-road-card p-2.5">
-        <div className="flex flex-1 items-center gap-2">
-          <button
-            {...bindHold("left")}
-            className="flex h-12 flex-1 items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-900 text-xs font-bold text-slate-200 active:border-lplate active:bg-lplate/20 active:text-lplate select-none touch-none"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Steer L
-          </button>
-          <button
-            {...bindHold("right")}
-            className="flex h-12 flex-1 items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-900 text-xs font-bold text-slate-200 active:border-lplate active:bg-lplate/20 active:text-lplate select-none touch-none"
-          >
-            Steer R
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Live Head Sensor Status Pill */}
-        <div className="hidden items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-2 text-[11px] font-bold text-slate-300 lg:flex">
-          <Camera
-            className={`h-3.5 w-3.5 ${
-              headCamEnabled ? "text-green-400" : "text-slate-500"
+      {/* Live Hand Gesture Guide Bar (visible when Hand Gestures are active) */}
+      {handGestureEnabled && (
+        <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-lplate/40 bg-road-card p-2 text-center text-[11px] font-black sm:grid-cols-4">
+          <div
+            className={`rounded-xl border px-2 py-1.5 transition-all ${
+              activeGesture === "accelerate"
+                ? "border-highway bg-highway text-white shadow-glowGreen"
+                : "border-slate-800 bg-slate-900/90 text-green-300"
             }`}
-          />
-          <span>
-            {headCamEnabled
-              ? headZone === "rear-mirror"
-                ? "↑ Rear Mirror Checked"
-                : headZone === "blind-spot-right"
-                ? "→ Right Blind Spot Checked"
-                : headZone === "blind-spot-left"
-                ? "← Left Mirror Checked"
-                : "Head Cam Active — Look Up / Left / Right"
-              : "Tip: Click mirrors on windscreen or Enable Head Cam"}
-          </span>
+          >
+            ✊ Stone · Accelerate
+          </div>
+          <div
+            className={`rounded-xl border px-2 py-1.5 transition-all ${
+              activeGesture === "left"
+                ? "border-lplate bg-lplate text-slate-950 shadow-glowYellow"
+                : "border-slate-800 bg-slate-900/90 text-lplate"
+            }`}
+          >
+            ⬅ Left Hand · Left
+          </div>
+          <div
+            className={`rounded-xl border px-2 py-1.5 transition-all ${
+              activeGesture === "right"
+                ? "border-sky-400 bg-sky-400 text-slate-950"
+                : "border-slate-800 bg-slate-900/90 text-sky-300"
+            }`}
+          >
+            ➡ Right Hand · Right
+          </div>
+          <div
+            className={`rounded-xl border px-2 py-1.5 transition-all ${
+              activeGesture === "stop"
+                ? "border-pplate bg-pplate text-white shadow-glowRed"
+                : "border-slate-800 bg-slate-900/90 text-rose-300"
+            }`}
+          >
+            ✋✋ Two Hands · Stop
+          </div>
+        </div>
+      )}
+
+      {/* Mobile-First Ergonomic Touch Driving Deck (Zero Keyboard Required!) */}
+      <div className="space-y-2 rounded-2xl border border-slate-800 bg-road-card p-2.5">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-between">
+          {/* Left Thumb: Steering */}
+          <div className="flex flex-1 items-center gap-2">
+            <button
+              type="button"
+              {...bindHold("left")}
+              className="flex h-14 flex-1 items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-900 text-xs font-black text-slate-100 active:border-lplate active:bg-lplate/25 active:text-lplate select-none touch-none sm:h-12"
+            >
+              <ArrowLeft className="h-5 w-5" />
+              <span>Left</span>
+            </button>
+            <button
+              type="button"
+              {...bindHold("right")}
+              className="flex h-14 flex-1 items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-900 text-xs font-black text-slate-100 active:border-lplate active:bg-lplate/25 active:text-lplate select-none touch-none sm:h-12"
+            >
+              <span>Right</span>
+              <ArrowRight className="h-5 w-5" />
+            </button>
+          </div>
+
+          {/* Right Thumb: Stop & Accelerate */}
+          <div className="flex flex-1 items-center gap-2">
+            <button
+              type="button"
+              {...bindHold("brake")}
+              className="flex h-14 flex-1 items-center justify-center gap-1 rounded-xl border border-pplate/60 bg-pplate/20 text-xs font-black text-rose-300 active:bg-pplate active:text-white select-none touch-none sm:h-12"
+            >
+              <ArrowDown className="h-5 w-5" />
+              <span>Stop</span>
+            </button>
+            <button
+              type="button"
+              {...bindHold("gas")}
+              className="flex h-14 flex-1 items-center justify-center gap-1 rounded-xl border border-highway/60 bg-highway/25 text-xs font-black text-green-300 active:bg-highway active:text-white select-none touch-none sm:h-12"
+            >
+              <ArrowUp className="h-5 w-5" />
+              <span>Gas</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-1 items-center gap-2">
-          <button
-            {...bindHold("brake")}
-            className="flex h-12 flex-1 items-center justify-center gap-1 rounded-xl border border-pplate/50 bg-pplate/20 text-xs font-black text-rose-300 active:bg-pplate active:text-white select-none touch-none"
-          >
-            <ArrowDown className="h-4 w-4" />
-            Brake
-          </button>
-          <button
-            {...bindHold("gas")}
-            className="flex h-12 flex-1 items-center justify-center gap-1 rounded-xl border border-highway/60 bg-highway/25 text-xs font-black text-green-300 active:bg-highway active:text-white select-none touch-none"
-          >
-            <ArrowUp className="h-4 w-4" />
-            Gas
-          </button>
-          <button
-            type="button"
-            onClick={() => resetWorld(true)}
-            title="Restart scenario"
-            className="flex h-12 w-11 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-300 hover:text-white"
-          >
-            <RotateCcw className="h-4 w-4" />
-          </button>
+        {/* Quick Mobile Secondary Row: Signals, Mirror Glance, Restart */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-800/80 pt-2">
+          <div className="flex flex-1 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => toggleIndicator("left")}
+              className={`flex h-9 flex-1 items-center justify-center rounded-lg border text-[11px] font-bold touch-none select-none ${
+                telemetry.indicator === "left"
+                  ? "border-highway bg-highway/25 text-green-300"
+                  : "border-slate-700 bg-slate-900 text-slate-300"
+              }`}
+            >
+              ◀ Signal L
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleIndicator("right")}
+              className={`flex h-9 flex-1 items-center justify-center rounded-lg border text-[11px] font-bold touch-none select-none ${
+                telemetry.indicator === "right"
+                  ? "border-highway bg-highway/25 text-green-300"
+                  : "border-slate-700 bg-slate-900 text-slate-300"
+              }`}
+            >
+              Signal R ▶
+            </button>
+            <button
+              type="button"
+              onClick={() => triggerMirror("click")}
+              className="flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 text-[11px] font-bold text-sky-300 active:bg-sky-500 active:text-slate-950 touch-none select-none"
+            >
+              <Eye className="h-3.5 w-3.5" />
+              Mirror
+            </button>
+            <button
+              type="button"
+              onClick={() => resetWorld(true)}
+              title="Restart scenario"
+              className="flex h-9 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-300 hover:text-white"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Desktop Camera Status Pill */}
+          <div className="hidden items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-[11px] font-bold text-slate-300 lg:flex">
+            {handGestureEnabled ? (
+              <>
+                <Hand className="h-3.5 w-3.5 text-lplate" />
+                <span>
+                  Hand Gestures Active · ✊ Stone=Gas · L/R Hand · ✋✋=Stop
+                </span>
+              </>
+            ) : (
+              <>
+                <Camera
+                  className={`h-3.5 w-3.5 ${
+                    headCamEnabled ? "text-green-400" : "text-slate-500"
+                  }`}
+                />
+                <span>
+                  {headCamEnabled
+                    ? headZone === "rear-mirror"
+                      ? "↑ Rear Mirror Checked"
+                      : headZone === "blind-spot-right"
+                      ? "→ Right Blind Spot Checked"
+                      : headZone === "blind-spot-left"
+                      ? "← Left Mirror Checked"
+                      : "Head Cam Active — Look Up / Left / Right"
+                    : "Enable Hand Gestures (Mobile) or Head Cam"}
+                </span>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>

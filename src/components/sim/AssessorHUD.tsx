@@ -10,6 +10,7 @@ import {
   Clock,
   Eye,
   Flag,
+  Hand,
   RotateCcw,
   ScanEye,
   ShieldAlert,
@@ -48,9 +49,11 @@ interface AssessorHUDProps {
   runState: "ready" | "running" | "passed" | "failed";
   muted: boolean;
   headCamEnabled: boolean;
+  handGestureEnabled: boolean;
   autoSignalEnabled: boolean;
   onToggleMute: () => void;
   onToggleHeadCam: () => void;
+  onToggleHandGesture: () => void;
   onToggleAutoSignal: () => void;
   onRestart: () => void;
   onNextScenario: () => void;
@@ -62,9 +65,11 @@ export function AssessorHUD({
   runState,
   muted,
   headCamEnabled,
+  handGestureEnabled,
   autoSignalEnabled,
   onToggleMute,
   onToggleHeadCam,
+  onToggleHandGesture,
   onToggleAutoSignal,
   onRestart,
   onNextScenario,
@@ -75,8 +80,8 @@ export function AssessorHUD({
 
   return (
     <div className="space-y-2">
-      {/* Ultra-Simple Single-Row Driving HUD */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-road-card px-3.5 py-2">
+      {/* Ultra-Simple Responsive Driving HUD */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-road-card px-2.5 py-2 sm:px-3.5">
         {/* Left: Speed + Limit Sign + Mirror/Blind-Spot Status */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
@@ -122,15 +127,28 @@ export function AssessorHUD({
           </span>
         </div>
 
-        {/* Right: Head Cam Toggle + Auto-Signal + Score + Mute */}
+        {/* Right: Hand Gestures + Head Cam + Auto-Signal + Score + Mute */}
         <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleHandGesture}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition-all ${
+              handGestureEnabled
+                ? "border-lplate bg-lplate text-slate-950 shadow-glowYellow"
+                : "border-lplate/60 bg-lplate/15 text-lplate hover:bg-lplate/25"
+            }`}
+          >
+            <Hand className="h-3.5 w-3.5" />
+            <span>{handGestureEnabled ? "Hand Gestures ON" : "Hand Gestures"}</span>
+          </button>
+
           <button
             type="button"
             onClick={onToggleHeadCam}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition-all ${
               headCamEnabled
                 ? "border-highway bg-highway/20 text-green-300 shadow-glowGreen"
-                : "border-lplate/60 bg-lplate/15 text-lplate hover:bg-lplate/25"
+                : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:text-white"
             }`}
           >
             {headCamEnabled ? (
@@ -138,7 +156,9 @@ export function AssessorHUD({
             ) : (
               <CameraOff className="h-3.5 w-3.5" />
             )}
-            {headCamEnabled ? "Head Cam ON" : "Enable Head Cam"}
+            <span className="hidden sm:inline">
+              {headCamEnabled ? "Head Cam ON" : "Head Cam"}
+            </span>
           </button>
 
           <button
