@@ -452,10 +452,38 @@ export interface SubscriptionOrder {
   totalAud: number;
   customerName: string;
   customerEmail: string;
-  paymentMethod: "PayID / Bank Transfer" | "Card Invoice Request";
+  paymentMethod: "Apple Pay" | "Apple App Store Subscription";
   notes: string;
-  status: "pending_confirmation";
+  status: "pending_confirmation" | "confirmed";
+  transactionId?: string;
   createdAt: string;
+}
+
+export interface ActiveSubscription {
+  transactionId: string;
+  sessionId: string;
+  planId: string;
+  appleProductId: string;
+  role: UserRole;
+  planName: string;
+  priceAud: number;
+  billingCycle: "monthly" | "quarterly" | "yearly";
+  billingLabel: string;
+  channel: "apple_pay_web" | "apple_app_store_iap";
+  settlementMode: "live" | "sandbox";
+  status: "active" | "canceling" | "expired";
+  autoRenew: boolean;
+  currentPeriodStart: string;
+  currentPeriodEnd: string;
+  customerEmail: string;
+  entitlementToken: string;
+}
+
+export function isSubscriptionEntitled(sub: ActiveSubscription | null | undefined): boolean {
+  if (!sub) return false;
+  if (sub.status === "expired") return false;
+  const endMs = new Date(sub.currentPeriodEnd).getTime();
+  return Number.isFinite(endMs) && endMs > Date.now();
 }
 
 export interface RedeemedAccessInfo {
@@ -517,6 +545,7 @@ export interface LocalDriveReadyState {
   globalTrialCooldownUntil: string | null;
   subscriptionCart: SubscriptionCartItem[];
   subscriptionOrders: SubscriptionOrder[];
+  activeSubscription: ActiveSubscription | null;
   redeemedAccess: RedeemedAccessInfo | null;
   redeemedCodesUsed: string[];
   studyPlan: AiStudyPlan | null;
@@ -850,6 +879,7 @@ export const DEFAULT_LOCAL_STATE: LocalDriveReadyState = {
   globalTrialCooldownUntil: null,
   subscriptionCart: [],
   subscriptionOrders: [],
+  activeSubscription: null,
   redeemedAccess: null,
   redeemedCodesUsed: [],
   studyPlan: null,
@@ -1009,6 +1039,7 @@ function readLocalState(): LocalDriveReadyState {
       subscriptionOrders: Array.isArray(parsed.subscriptionOrders)
         ? parsed.subscriptionOrders
         : [],
+      activeSubscription: parsed.activeSubscription ?? null,
       redeemedAccess: parsed.redeemedAccess ?? null,
       redeemedCodesUsed: Array.isArray(parsed.redeemedCodesUsed)
         ? parsed.redeemedCodesUsed
@@ -2321,6 +2352,100 @@ export const driveReadyRepo = {
     };
     writeLocalState(updated);
     return { ok: true, order, state: updated };
+  },
+
+  activateConfirmedApplePaySubscription(input: {
+    subscription: ActiveSubscription;
+    customerName?: string;
+    notes?: string;
+  }): LocalDriveReadyState {
+    const current = readLocalState();
+    const cartItems =
+      current.subscriptionCart.length > 0
+        ? [...current.subscriptionCart]
+        : [
+            {
+              planId: input.subscription.planId,
+              role: input.subscription.role,
+              name: input.subscription.planName,
+              priceAud: input.subscription.priceAud,
+              billingCycle: input.subscription.billingLabel,
+            },
+          ];
+
+    const confirmedOrder: SubscriptionOrder = {
+      id: input.subscription.sessionId,
+      items: cartItems,
+      totalAud: input.subscription.priceAud,
+      customerName:
+        input.customerName?.trim() ||
+        current.authUser?.name ||
+        "DriveReady Customer",
+      customerEmail:
+        input.subscription.customerEmail || current.authUser?.email || "",
+      paymentMethod:
+        input.subscription.channel === "apple_app_store_iap"
+          ? "Apple App Store Subscription"
+          : "Apple Pay",
+      notes: input.notes?.trim() ?? "",
+      status: "confirmed",
+      transactionId: input.subscription.transactionId,
+      createdAt: input.subscription.currentPeriodStart,
+    };
+
+    const nextAuthUser =
+      current.authUser && input.subscription.role === "trainer"
+        ? {
+            ...current.authUser,
+            role: "trainer" as UserRole,
+            instructorLicenceNo:
+              current.authUser.instructorLicenceNo || "AU-DI-PRO",
+          }
+        : current.authUser;
+
+    const updated: LocalDriveReadyState = {
+      ...current,
+      authUser: nextAuthUser,
+      activeSubscription: input.subscription,
+      simSubscriptionActive: true,
+      simSubscriptionPlan: input.subscription.planName,
+      trainerSubscriptionActive: input.subscription.role === "trainer",
+      trainerSubscriptionPlan:
+        input.subscription.role === "trainer"
+          ? input.subscription.planName
+          : current.trainerSubscriptionPlan,
+      subscriptionCart: [],
+      subscriptionOrders: [confirmedOrder, ...current.subscriptionOrders],
+      globalTrialCooldownUntil: null,
+      globalTrialRemainingSec: SIM_FREE_TRIAL_SECONDS,
+    };
+    writeLocalState(updated);
+    return updated;
+  },
+
+  updateActiveSubscription(subscription: ActiveSubscription): LocalDriveReadyState {
+    const current = readLocalState();
+    const nextAuthUser =
+      current.authUser && subscription.role === "trainer"
+        ? {
+            ...current.authUser,
+            role: "trainer" as UserRole,
+            instructorLicenceNo:
+              current.authUser.instructorLicenceNo || "AU-DI-PRO",
+          }
+        : current.authUser;
+
+    const updated: LocalDriveReadyState = {
+      ...current,
+      authUser: nextAuthUser,
+      activeSubscription: subscription,
+      simSubscriptionActive: isSubscriptionEntitled(subscription),
+      simSubscriptionPlan: subscription.planName,
+      trainerSubscriptionActive:
+        isSubscriptionEntitled(subscription) && subscription.role === "trainer",
+    };
+    writeLocalState(updated);
+    return updated;
   },
 
   redeemAccessCode(rawCode: string): {

@@ -5,9 +5,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Clock, KeyRound, Lock, LogOut, ShoppingCart, Sparkles } from "lucide-react";
 import {
+  ActiveSubscription,
   AuthUser,
   driveReadyRepo,
   GlobalTrialStatus,
+  isSubscriptionEntitled,
   RedeemedAccessInfo,
   SIM_FREE_TRIAL_SECONDS,
 } from "@/lib/storage";
@@ -32,6 +34,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [checked, setChecked] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [redeemed, setRedeemed] = useState<RedeemedAccessInfo | null>(null);
+  const [activeSub, setActiveSub] = useState<ActiveSubscription | null>(null);
   const [trial, setTrial] = useState<GlobalTrialStatus>({
     isCooldown: false,
     remainingSec: SIM_FREE_TRIAL_SECONDS,
@@ -64,6 +67,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         });
         setAuthUser(next.authUser);
         setRedeemed(next.redeemedAccess);
+        setActiveSub(next.activeSubscription);
         setTrial(driveReadyRepo.getGlobalTrialStatus());
         setChecked(true);
         if (pathname === "/login") {
@@ -77,6 +81,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       const st = driveReadyRepo.getState();
       setAuthUser(st.authUser);
       setRedeemed(st.redeemedAccess);
+      setActiveSub(st.activeSubscription);
       setTrial(driveReadyRepo.getGlobalTrialStatus());
       setChecked(true);
 
@@ -97,10 +102,45 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       const st = driveReadyRepo.getState();
       setAuthUser(st.authUser);
       setRedeemed(st.redeemedAccess);
+      setActiveSub(st.activeSubscription);
       if (!st.authUser && !isPublicPath) {
         router.replace("/login");
       }
     };
+
+    // Bridge receiver for native iOS App Store StoreKit 2 verified transactions
+    if (typeof window !== "undefined") {
+      window.__drivereadyIosEntitlementCallback = async (payload) => {
+        try {
+          const cur = driveReadyRepo.getState();
+          const res = await fetch("/api/payments/apple-pay", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "verify-ios-iap",
+              iosTransactionId: payload.transactionId,
+              iosProductId: payload.productId,
+              iosJwsRepresentation: payload.jwsRepresentation,
+              customerEmail: cur.authUser?.email ?? "",
+            }),
+          });
+          const data = (await res.json()) as {
+            ok?: boolean;
+            subscription?: ActiveSubscription;
+          };
+          if (res.ok && data.ok && data.subscription) {
+            const nextState =
+              driveReadyRepo.activateConfirmedApplePaySubscription({
+                subscription: data.subscription,
+              });
+            setActiveSub(nextState.activeSubscription);
+            setAuthUser(nextState.authUser);
+          }
+        } catch {
+          // ignore network hiccup
+        }
+      };
+    }
 
     window.addEventListener("driveready-state-change", onStateChange);
     window.addEventListener("storage", onStateChange);
@@ -111,7 +151,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     };
   }, [pathname, router, isPublicPath]);
 
-  const isUnlocked = Boolean(redeemed);
+  const hasPaidSub = isSubscriptionEntitled(activeSub);
+  const isUnlocked = Boolean(redeemed) || hasPaidSub;
 
   // Global 1-second Trial Clock (5 mins active -> 60 mins cooldown across ALL functions when not redeemed)
   useEffect(() => {
@@ -264,11 +305,30 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-highway/50 bg-highway/15 px-4 py-2 text-xs">
           <span className="inline-flex items-center gap-1.5 font-bold text-green-300">
             <Sparkles className="h-3.5 w-3.5 text-lplate" />
-            {redeemed?.label} Unlocked · Unlimited Access
+            {hasPaidSub && activeSub
+              ? `${activeSub.planName} · ${
+                  activeSub.autoRenew
+                    ? `Auto-Renews ${new Date(
+                        activeSub.currentPeriodEnd
+                      ).toLocaleDateString("en-AU")}`
+                    : `Cancels ${new Date(
+                        activeSub.currentPeriodEnd
+                      ).toLocaleDateString("en-AU")}`
+                }`
+              : `${redeemed?.label} Unlocked · Unlimited Access`}
           </span>
-          <span className="font-mono text-[10px] text-slate-300">
-            Code: {redeemed?.code}
-          </span>
+          {hasPaidSub ? (
+            <Link
+              href="/pricing#renewal"
+              className="rounded-lg border border-highway/50 bg-slate-900/90 px-2.5 py-1 text-[11px] font-black text-green-300 hover:bg-slate-800"
+            >
+              Manage Renewal →
+            </Link>
+          ) : (
+            <span className="font-mono text-[10px] text-slate-300">
+              Code: {redeemed?.code}
+            </span>
+          )}
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-lplate/40 bg-lplate/10 px-4 py-2 text-xs">

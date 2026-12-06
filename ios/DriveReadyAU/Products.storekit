@@ -1,0 +1,116 @@
+{
+  "identifier": "D9A4E210-7B34-4F92-9A11-62B91C8401AU",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_applicationInternalID": "6740000001",
+    "_developerTeamID": "YOUR_APPLE_TEAM_ID",
+    "_failTransactionsEnabled": false,
+    "_locale": "en_AU",
+    "_storefront": "AUS",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "driveready_au_pro",
+      "localizations": [
+        {
+          "description": "Unlimited Australian Driving Test Prep, 2D Cockpit Simulator & Trainer Portal",
+          "displayName": "DriveReady AU Pro",
+          "locale": "en_AU"
+        }
+      ],
+      "name": "DriveReady AU Pro",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "9.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "stu_monthly_01",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Unlimited 214 AU road rule questions, state mocks, AI study plan & 2D cockpit driving simulator.",
+              "displayName": "Student Monthly Pro",
+              "locale": "en_AU"
+            }
+          ],
+          "productID": "au.driveready.student.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Student Monthly Pro",
+          "subscriptionGroupID": "driveready_au_pro",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "24.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "stu_quarterly_02",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "3-month full learner pass covering theory pool, HPT, 2D cockpit simulator & trainer invite sync.",
+              "displayName": "Test-Ready 3-Month Pass",
+              "locale": "en_AU"
+            }
+          ],
+          "productID": "au.driveready.student.quarterly",
+          "recurringSubscriptionPeriod": "P3M",
+          "referenceName": "Test-Ready 3-Month Pass",
+          "subscriptionGroupID": "driveready_au_pro",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "29.00",
+          "familyShareable": false,
+          "groupNumber": 3,
+          "internalID": "trn_monthly_03",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Unlimited student roster, invite links, 2D Sim allocation, bookings & official logbook CSV export.",
+              "displayName": "Solo Instructor Pro",
+              "locale": "en_AU"
+            }
+          ],
+          "productID": "au.driveready.trainer.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Solo Instructor Pro",
+          "subscriptionGroupID": "driveready_au_pro",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "79.00",
+          "familyShareable": false,
+          "groupNumber": 4,
+          "internalID": "trn_school_04",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Up to 10 accredited instructors, unlimited student 2D Sim & theory allocations, priority support.",
+              "displayName": "Driving School Team",
+              "locale": "en_AU"
+            }
+          ],
+          "productID": "au.driveready.trainer.school.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Driving School Team",
+          "subscriptionGroupID": "driveready_au_pro",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}
