@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       build_number:
-        description: "CFBundleVersion (increment for each upload)"
+        description: "CFBundleVersion (increment for each upload, e.g. 1, 2, 3)"
         required: true
         default: "1"
 
@@ -15,24 +15,63 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Verify required Apple secrets
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          for v in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Missing GitHub Actions secret: $v"
+              exit 1
+            fi
+          done
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Generate DriveReadyAU.xcodeproj
+      - name: Generate DriveReadyAU.xcodeproj & set build number
         working-directory: ios/DriveReadyAU
         run: |
           xcodegen generate
           agvtool new-version -all "${{ github.event.inputs.build_number }}"
 
-      - name: Write App Store Connect API key
+      - name: Configure App Store Connect API Key & ExportOptions
+        working-directory: ios/DriveReadyAU
         env:
-          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
         run: |
           mkdir -p "$HOME/.private_keys"
           printf "%s" "$ASC_PRIVATE_KEY" > "$HOME/.private_keys/AuthKey_${ASC_KEY_ID}.p8"
 
-      - name: Archive & Export IPA (Automatic Signing via App Store Connect API)
+          cat <<EOF > ExportOptions.generated.plist
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>destination</key>
+            <string>upload</string>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>signingStyle</key>
+            <string>automatic</string>
+            <key>teamID</key>
+            <string>${APPLE_TEAM_ID}</string>
+            <key>stripSwiftSymbols</key>
+            <true/>
+            <key>uploadSymbols</key>
+            <true/>
+            <key>manageAppVersionAndBuildNumber</key>
+            <false/>
+          </dict>
+          </plist>
+          EOF
+
+      - name: Archive & Upload directly to App Store Connect / TestFlight
         working-directory: ios/DriveReadyAU
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -55,20 +94,8 @@ jobs:
           xcodebuild -exportArchive \
             -archivePath "$PWD/build/DriveReadyAU.xcarchive" \
             -exportPath "$PWD/build/export" \
-            -exportOptionsPlist ExportOptions.plist \
+            -exportOptionsPlist ExportOptions.generated.plist \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$HOME/.private_keys/AuthKey_${ASC_KEY_ID}.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-
-      - name: Upload IPA to App Store Connect / TestFlight
-        working-directory: ios/DriveReadyAU
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-        run: |
-          xcrun altool --upload-app \
-            -f "$PWD/build/export/DriveReadyAU.ipa" \
-            -t ios \
-            --apiKey "$ASC_KEY_ID" \
-            --apiIssuer "$ASC_ISSUER_ID"
