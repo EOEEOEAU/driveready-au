@@ -4,10 +4,8 @@ import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   BookOpen,
-  CheckCircle2,
   Crown,
   ExternalLink,
-  ShieldCheck,
 } from "lucide-react";
 import {
   fetchNetlifyIdentityStatus,
@@ -151,25 +149,6 @@ function LoginContent() {
             )}
           </div>
         )}
-
-        <div className="space-y-2.5 border-t border-slate-800 pt-4 text-xs text-slate-300">
-          <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-lplate" />
-            <span>
-              <strong className="text-white">Students:</strong> Sign in with
-              Google to start your 4-step Australian driving path &amp; 5-minute
-              free trial.
-            </span>
-          </div>
-          <div className="flex items-start gap-2.5">
-            <ShieldCheck className="mt-0.5 h-4 w-4 flex-shrink-0 text-green-400" />
-            <span>
-              <strong className="text-white">Driving Trainers:</strong>{" "}
-              Registered trainer Google emails open the Trainer Portal
-              automatically.
-            </span>
-          </div>
-        </div>
       </div>
 
       {/* Public Onboarding Guide & Subscription Links */}

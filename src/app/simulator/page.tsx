@@ -7,12 +7,7 @@ import {
   ArrowLeft,
   CarFront,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  ClipboardList,
   Eye,
-  History,
-  XCircle,
 } from "lucide-react";
 import {
   HPT_SCENARIOS,
@@ -41,17 +36,12 @@ function SimulatorContent() {
     useState<HptScenarioId>("hpt-suburban");
   const [roadScenarioId, setRoadScenarioId] =
     useState<RoadScenarioId>("pda-full-mock");
-  const [showDetails, setShowDetails] = useState(false);
 
   useEffect(() => {
     setAppState(driveReadyRepo.getState());
   }, []);
 
   const isTrainer = appState.authUser?.role === "trainer";
-  const activeRoadScenario =
-    SIM_SCENARIOS.find((s) => s.id === roadScenarioId) ?? SIM_SCENARIOS[0];
-  const activeHptScenario =
-    HPT_SCENARIOS.find((s) => s.id === hptScenarioId) ?? HPT_SCENARIOS[0];
 
   const handleRunComplete = useCallback(
     async (result: {
@@ -212,95 +202,6 @@ function SimulatorContent() {
           onNextScenario={handleNextHptScenario}
         />
       )}
-
-      {/* Collapsible Tips & Recent History Drawer */}
-      <div className="rounded-2xl border border-slate-800 bg-road-card">
-        <button
-          onClick={() => setShowDetails((v) => !v)}
-          className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-bold text-slate-300 hover:text-white"
-        >
-          <span className="flex items-center gap-2">
-            <ClipboardList className="h-4 w-4 text-lplate" />
-            Checklist, Tips &amp; Recent Runs ({appState.simRuns.length})
-          </span>
-          {showDetails ? (
-            <ChevronUp className="h-4 w-4 text-slate-400" />
-          ) : (
-            <ChevronDown className="h-4 w-4 text-slate-400" />
-          )}
-        </button>
-
-        {showDetails && (
-          <div className="grid grid-cols-1 gap-4 border-t border-slate-800 p-4 lg:grid-cols-2">
-            <div>
-              <p className="text-xs font-black uppercase tracking-wider text-slate-400">
-                {activeTab === "hpt"
-                  ? `HPT Tips — ${activeHptScenario.title}`
-                  : `Pass Checklist — ${activeRoadScenario.shortTitle}`}
-              </p>
-              <ul className="mt-2.5 space-y-2 text-xs text-slate-300">
-                {(activeTab === "hpt"
-                  ? activeHptScenario.tips
-                  : activeRoadScenario.checklist
-                ).map((step, i) => (
-                  <li key={i} className="flex items-start gap-2">
-                    <span className="mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full bg-lplate/20 font-mono text-[10px] font-black text-lplate">
-                      {i + 1}
-                    </span>
-                    <span>{step}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div>
-              <p className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-400">
-                <History className="h-3.5 w-3.5 text-blue-400" />
-                Recent Runs
-              </p>
-              {appState.simRuns.length === 0 ? (
-                <p className="mt-2.5 text-xs text-slate-400">
-                  No runs yet. Finish a test to record your score and earn XP.
-                </p>
-              ) : (
-                <div className="mt-2.5 max-h-40 space-y-2 overflow-y-auto pr-1">
-                  {appState.simRuns.slice(0, 6).map((run) => (
-                    <div
-                      key={run.id}
-                      className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs"
-                    >
-                      <div className="flex items-center gap-2">
-                        {run.passed ? (
-                          <CheckCircle2 className="h-4 w-4 text-green-400" />
-                        ) : (
-                          <XCircle className="h-4 w-4 text-rose-400" />
-                        )}
-                        <div>
-                          <p className="font-bold text-white">
-                            {run.scenarioTitle}
-                          </p>
-                          <p className="text-[10px] text-slate-400">
-                            {run.instantFailReason
-                              ? run.instantFailReason
-                              : `${run.durationSeconds}s · Competent`}
-                          </p>
-                        </div>
-                      </div>
-                      <span
-                        className={`font-mono font-black ${
-                          run.passed ? "text-green-400" : "text-rose-400"
-                        }`}
-                      >
-                        {run.score}%
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
     </div>
   );
 }

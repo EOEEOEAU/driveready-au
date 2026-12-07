@@ -118,11 +118,7 @@ export function AppNav() {
                 </span>
               </div>
               <p className="hidden text-[11px] font-medium text-slate-400 sm:block">
-                {!isSignedIn
-                  ? "Australian Learner & Driving Trainer Platform"
-                  : isTrainer
-                  ? "Driving Trainer Management Portal"
-                  : "AI Study Plan · Theory Pool · 2D Sim"}
+                {isTrainer ? "Trainer Portal" : "Australian Driving Prep"}
               </p>
             </div>
           </Link>
@@ -180,34 +176,22 @@ export function AppNav() {
             </Link>
 
             {isSignedIn ? (
-              <>
-                <span
-                  className={`hidden items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold sm:inline-flex ${
-                    authUser.role === "trainer"
-                      ? "border-highway/50 bg-highway/15 text-green-300"
-                      : "border-lplate/40 bg-lplate/10 text-lplate"
-                  }`}
-                >
-                  {authUser.role === "trainer" ? "Trainer" : "Student"} ·{" "}
-                  {authUser.name.split(" ")[0]}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  title="Sign out"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-300 hover:border-slate-500 hover:text-white"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Log Out</span>
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Sign out"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-300 hover:border-slate-500 hover:text-white"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Log Out</span>
+              </button>
             ) : (
               <Link
                 href="/login"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-lplate/50 bg-lplate/15 px-3.5 py-1.5 text-xs font-black text-lplate hover:bg-lplate/25"
               >
                 <LogIn className="h-3.5 w-3.5" />
-                Sign Up / Log In
+                Sign In
               </Link>
             )}
           </div>

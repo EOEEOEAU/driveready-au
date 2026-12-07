@@ -7,12 +7,10 @@ import {
   BookOpen,
   CarFront,
   CheckCircle2,
-  Flame,
   GraduationCap,
   Link2,
   Lock,
   ShieldCheck,
-  Sparkles,
   Sprout,
   Unlock,
 } from "lucide-react";
@@ -189,9 +187,18 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Simple Top Bar: State + Progress */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-road-card px-4 py-3">
-        <div className="flex items-center gap-3">
+      {/* Simple Step-by-Step Header + State Selector */}
+      <div className="rounded-2xl border border-slate-800 bg-road-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-black text-white">
+              Your 4-Step Driving Path
+            </h1>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Complete each step in order ({mounted ? completedSteps : 0}/4 done ·{" "}
+              {mounted ? readiness.overallPct : 0}% ready).
+            </p>
+          </div>
           <select
             aria-label="Select Australian State"
             value={appState.selectedState}
@@ -210,41 +217,6 @@ export default function DashboardPage() {
               </option>
             ))}
           </select>
-          <span className="hidden text-xs text-slate-400 sm:inline">
-            Readiness:{" "}
-            <strong className="font-mono text-white">
-              {mounted ? readiness.overallPct : 0}%
-            </strong>
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 text-xs font-black">
-          <span className="inline-flex items-center gap-1 rounded-xl bg-lplate/10 px-2.5 py-1.5 font-mono text-lplate">
-            <Sparkles className="h-3.5 w-3.5" />
-            {mounted ? appState.xp : 0} XP
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-xl bg-orange-500/10 px-2.5 py-1.5 font-mono text-orange-300">
-            <Flame className="h-3.5 w-3.5" />
-            {mounted ? appState.dailyStreak : 0}d
-          </span>
-        </div>
-      </div>
-
-      {/* Simple Step-by-Step Header */}
-      <div className="rounded-2xl border border-slate-800 bg-road-card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 className="text-xl font-black text-white">
-              Your 4-Step Driving Path ({stateCfg.code})
-            </h1>
-            <p className="mt-0.5 text-xs text-slate-400">
-              Complete each step in order to unlock the next level — simple and
-              stress-free.
-            </p>
-          </div>
-          <span className="rounded-full bg-highway/20 px-3 py-1 font-mono text-xs font-black text-green-300">
-            {mounted ? completedSteps : 0} / 4 Steps
-          </span>
         </div>
 
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-900">

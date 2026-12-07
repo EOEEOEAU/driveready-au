@@ -6,8 +6,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
-  Camera,
-  Eye,
   Hand,
   Play,
   RotateCcw,
@@ -254,9 +252,8 @@ export function DrivingCanvas({
     right: false,
     command: "neutral" as HandGestureCommand,
   });
-  const [autoSignalEnabled, setAutoSignalEnabled] = useState(true);
   const autoSignalEnabledRef = useRef(true);
-  const [headZone, setHeadZone] = useState<HeadLookZone>("center");
+  const [, setHeadZone] = useState<HeadLookZone>("center");
   const headPoseRef = useRef<HeadPoseReading>({
     yaw: 0,
     pitch: 0,
@@ -268,10 +265,6 @@ export function DrivingCanvas({
   useEffect(() => {
     headCamEnabledRef.current = headCamEnabled;
   }, [headCamEnabled]);
-
-  useEffect(() => {
-    autoSignalEnabledRef.current = autoSignalEnabled;
-  }, [autoSignalEnabled]);
 
   const [snapshot, setSnapshot] = useState<PdaSnapshot>(() =>
     assessorRef.current.getSnapshot()
@@ -548,24 +541,6 @@ export function DrivingCanvas({
         // Mobile browsers only allow one active front-camera stream at a time
         setHeadCamEnabled(false);
       } else {
-        gestureRef.current = {
-          gas: false,
-          brake: false,
-          left: false,
-          right: false,
-          command: "neutral",
-        };
-        setActiveGesture("neutral");
-      }
-      return next;
-    });
-  }, []);
-
-  const handleToggleHeadCam = useCallback(() => {
-    setHeadCamEnabled((prev) => {
-      const next = !prev;
-      if (next) {
-        setHandGestureEnabled(false);
         gestureRef.current = {
           gas: false,
           brake: false,
@@ -2446,13 +2421,9 @@ export function DrivingCanvas({
         snapshot={snapshot}
         runState={runState}
         muted={muted}
-        headCamEnabled={headCamEnabled}
         handGestureEnabled={handGestureEnabled}
-        autoSignalEnabled={autoSignalEnabled}
         onToggleMute={() => setMuted((m) => !m)}
-        onToggleHeadCam={handleToggleHeadCam}
         onToggleHandGesture={handleToggleHandGesture}
-        onToggleAutoSignal={() => setAutoSignalEnabled((v) => !v)}
         onRestart={() => resetWorld(true)}
         onNextScenario={onNextScenario}
       />
@@ -2494,7 +2465,7 @@ export function DrivingCanvas({
               Gas · 🖐️ Left/Right Hand = Turn · ✋✋ Two Hands = Stop) or use
               on-screen touch pedals!
             </p>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
               <Button
                 variant="primary"
                 size="md"
@@ -2508,24 +2479,12 @@ export function DrivingCanvas({
                 Start with Hand Gestures
               </Button>
               <Button
-                variant="success"
-                size="md"
-                onClick={() => {
-                  setHandGestureEnabled(false);
-                  setHeadCamEnabled(true);
-                  resetWorld(true);
-                }}
-              >
-                <Camera className="h-4 w-4" />
-                Head Cam
-              </Button>
-              <Button
                 variant="secondary"
                 size="md"
                 onClick={() => resetWorld(true)}
               >
                 <Play className="h-4 w-4" />
-                Touch / Keys
+                Start Touch / Keys
               </Button>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-1.5 text-[10px] font-bold text-slate-200 sm:flex sm:flex-wrap sm:justify-center sm:gap-2">
@@ -2588,10 +2547,9 @@ export function DrivingCanvas({
         </div>
       )}
 
-      {/* Mobile-First Ergonomic Touch Driving Deck (Zero Keyboard Required!) */}
-      <div className="space-y-2 rounded-2xl border border-slate-800 bg-road-card p-2.5">
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-between">
-          {/* Left Thumb: Steering */}
+      {/* Clean 4-Control Mobile & Desktop Driving Bar */}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-800 bg-road-card p-2.5">
+        <div className="grid flex-1 grid-cols-2 gap-2 sm:flex sm:items-center">
           <div className="flex flex-1 items-center gap-2">
             <button
               type="button"
@@ -2611,7 +2569,6 @@ export function DrivingCanvas({
             </button>
           </div>
 
-          {/* Right Thumb: Stop & Accelerate */}
           <div className="flex flex-1 items-center gap-2">
             <button
               type="button"
@@ -2632,80 +2589,14 @@ export function DrivingCanvas({
           </div>
         </div>
 
-        {/* Quick Mobile Secondary Row: Signals, Mirror Glance, Restart */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-800/80 pt-2">
-          <div className="flex flex-1 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => toggleIndicator("left")}
-              className={`flex h-9 flex-1 items-center justify-center rounded-lg border text-[11px] font-bold touch-none select-none ${
-                telemetry.indicator === "left"
-                  ? "border-highway bg-highway/25 text-green-300"
-                  : "border-slate-700 bg-slate-900 text-slate-300"
-              }`}
-            >
-              ◀ Signal L
-            </button>
-            <button
-              type="button"
-              onClick={() => toggleIndicator("right")}
-              className={`flex h-9 flex-1 items-center justify-center rounded-lg border text-[11px] font-bold touch-none select-none ${
-                telemetry.indicator === "right"
-                  ? "border-highway bg-highway/25 text-green-300"
-                  : "border-slate-700 bg-slate-900 text-slate-300"
-              }`}
-            >
-              Signal R ▶
-            </button>
-            <button
-              type="button"
-              onClick={() => triggerMirror("click")}
-              className="flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 text-[11px] font-bold text-sky-300 active:bg-sky-500 active:text-slate-950 touch-none select-none"
-            >
-              <Eye className="h-3.5 w-3.5" />
-              Mirror
-            </button>
-            <button
-              type="button"
-              onClick={() => resetWorld(true)}
-              title="Restart scenario"
-              className="flex h-9 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-300 hover:text-white"
-            >
-              <RotateCcw className="h-4 w-4" />
-            </button>
-          </div>
-
-          {/* Desktop Camera Status Pill */}
-          <div className="hidden items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-[11px] font-bold text-slate-300 lg:flex">
-            {handGestureEnabled ? (
-              <>
-                <Hand className="h-3.5 w-3.5 text-lplate" />
-                <span>
-                  Hand Gestures Active · ✊ Stone=Gas · L/R Hand · ✋✋=Stop
-                </span>
-              </>
-            ) : (
-              <>
-                <Camera
-                  className={`h-3.5 w-3.5 ${
-                    headCamEnabled ? "text-green-400" : "text-slate-500"
-                  }`}
-                />
-                <span>
-                  {headCamEnabled
-                    ? headZone === "rear-mirror"
-                      ? "↑ Rear Mirror Checked"
-                      : headZone === "blind-spot-right"
-                      ? "→ Right Blind Spot Checked"
-                      : headZone === "blind-spot-left"
-                      ? "← Left Mirror Checked"
-                      : "Head Cam Active — Look Up / Left / Right"
-                    : "Enable Hand Gestures (Mobile) or Head Cam"}
-                </span>
-              </>
-            )}
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={() => resetWorld(true)}
+          title="Restart"
+          className="flex h-14 w-12 flex-shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-300 hover:text-white sm:h-12"
+        >
+          <RotateCcw className="h-4 w-4" />
+        </button>
       </div>
     </div>
   );

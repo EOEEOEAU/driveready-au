@@ -1,10 +1,8 @@
 "use client";
 
 import React, { Suspense, useEffect, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowRight,
   Calendar,
   CheckCircle2,
   Crown,
@@ -15,11 +13,9 @@ import {
   ShieldCheck,
   ShoppingCart,
   Smartphone,
-  Sparkles,
   Trash2,
   Users,
 } from "lucide-react";
-import { AU_STATE_LIST } from "@/data/states";
 import { SEED_QUESTIONS } from "@/data/seedQuestions";
 import {
   DEFAULT_LOCAL_STATE,
@@ -149,7 +145,6 @@ function PricingContent() {
   // Order cart + Apple Pay checkout state
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
-  const [orderNotes, setOrderNotes] = useState("");
   const [applePayBusy, setApplePayBusy] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState<{
     ok: boolean;
@@ -192,7 +187,6 @@ function PricingContent() {
     return () => window.removeEventListener("driveready-state-change", onSync);
   }, [searchParams]);
 
-  const isSignedIn = mounted && appState.authUser !== null;
   const cart = appState.subscriptionCart;
   const cartTotal = cart.reduce((sum, item) => sum + item.priceAud, 0);
   const activePlans = tab === "student" ? STUDENT_PLANS : TRAINER_PLANS;
@@ -243,10 +237,8 @@ function PricingContent() {
       const nextState = driveReadyRepo.activateConfirmedApplePaySubscription({
         subscription: result.subscription,
         customerName,
-        notes: orderNotes,
       });
       setAppState(nextState);
-      setOrderNotes("");
       setPaymentMessage({
         ok: true,
         text: `✓ Apple Pay Confirmed (${result.subscription.transactionId}) — ${result.subscription.planName} features are now released! Manage auto-renewal below anytime.`,
@@ -352,50 +344,16 @@ function PricingContent() {
           </div>
         </div>
 
-        <div className="p-6 text-center sm:p-7">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-lplate/40 bg-lplate/15 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-lplate">
-            <Sparkles className="h-3.5 w-3.5" />
-            5-Min Free Trial (Every 60 Mins) · Apple Pay Instant Unlock
-          </span>
-          <h1 className="mx-auto mt-3 max-w-3xl text-2xl font-black tracking-tight text-white sm:text-3xl">
-            DriveReady AU Subscriptions — Pay with Apple Pay
+        <div className="p-5 text-center sm:p-6">
+          <h1 className="mx-auto max-w-3xl text-2xl font-black tracking-tight text-white sm:text-3xl">
+            DriveReady AU Subscriptions
           </h1>
-          <p className="mx-auto mt-2 max-w-2xl text-xs leading-relaxed text-slate-300 sm:text-sm">
-            Try every feature free for <strong>5 minutes every 60 minutes</strong>.
-            Add a Student or Trainer plan to your cart, confirm with{" "}
-            <strong className="text-white">Apple Pay</strong> (or iOS App Store
-            In-App Purchase) to release full access immediately, and manage your
-            auto-renewal anytime.
+          <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+            Enjoy a <strong>5-minute free trial every 60 minutes</strong>. Add a
+            plan to your cart and confirm with{" "}
+            <strong className="text-white">Apple Pay</strong> to unlock full
+            access immediately.
           </p>
-
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            {!isSignedIn ? (
-              <Link href="/login">
-                <Button variant="primary" size="sm">
-                  Start 5-Min Free Trial
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-            ) : (
-              <Link
-                href={appState.authUser?.role === "trainer" ? "/trainer" : "/"}
-              >
-                <Button variant="secondary" size="sm">
-                  Back to Dashboard →
-                </Button>
-              </Link>
-            )}
-            <div className="flex flex-wrap gap-1">
-              {AU_STATE_LIST.map((st) => (
-                <span
-                  key={st.code}
-                  className="rounded border border-slate-800 bg-slate-900 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-400"
-                >
-                  {st.code}
-                </span>
-              ))}
-            </div>
-          </div>
         </div>
       </section>
 
@@ -752,14 +710,6 @@ function PricingContent() {
                     className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder:text-slate-500"
                   />
                 </div>
-                <input
-                  type="text"
-                  value={orderNotes}
-                  onChange={(e) => setOrderNotes(e.target.value)}
-                  placeholder="Optional note (e.g. Driving School name)"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder:text-slate-500"
-                />
-
                 {/* Official-Style Apple Pay Button */}
                 <button
                   type="submit"

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { Suspense, useEffect, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
@@ -15,7 +14,6 @@ import {
   HelpCircle,
   KeyRound,
   Languages,
-  LogIn,
   PlayCircle,
   ShieldCheck,
   Sprout,
@@ -393,22 +391,6 @@ function GuideContent() {
               <Download className="h-3.5 w-3.5" />
               {t.downloadBig5}
             </a>
-            <a
-              href="/guides/DriveReady-AU-Onboarding-ZH-UTF8.md"
-              download="DriveReady-AU-Onboarding-ZH-UTF8.md"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-slate-500 hover:text-white"
-            >
-              <Download className="h-3.5 w-3.5" />
-              {t.downloadZhUtf8}
-            </a>
-            <a
-              href="/guides/DriveReady-AU-Onboarding-EN.md"
-              download="DriveReady-AU-Onboarding-EN.md"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-slate-500 hover:text-white"
-            >
-              <Download className="h-3.5 w-3.5" />
-              {t.downloadEn}
-            </a>
           </div>
         </div>
       </div>
@@ -670,24 +652,6 @@ function GuideContent() {
           ))}
         </div>
       </section>
-
-      {/* Bottom Action Bar */}
-      <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-        <Link
-          href="/login"
-          className="inline-flex items-center gap-2 rounded-xl bg-lplate px-5 py-3 text-xs font-black text-slate-950 shadow-glowYellow transition-opacity hover:opacity-90"
-        >
-          <LogIn className="h-4 w-4" />
-          {t.ctaLogin}
-        </Link>
-        <Link
-          href="/pricing"
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-5 py-3 text-xs font-bold text-slate-200 hover:border-lplate/50 hover:text-white"
-        >
-          <Crown className="h-4 w-4 text-lplate" />
-          {t.ctaPricing}
-        </Link>
-      </div>
     </div>
   );
 }

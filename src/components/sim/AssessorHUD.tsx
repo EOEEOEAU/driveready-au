@@ -4,17 +4,12 @@ import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   AlertOctagon,
-  Camera,
-  CameraOff,
   CheckCircle2,
   Clock,
-  Eye,
   Flag,
   Hand,
   RotateCcw,
-  ScanEye,
   ShieldAlert,
-  Sparkles,
   Trophy,
   Volume2,
   VolumeX,
@@ -48,13 +43,9 @@ interface AssessorHUDProps {
   snapshot: PdaSnapshot;
   runState: "ready" | "running" | "passed" | "failed";
   muted: boolean;
-  headCamEnabled: boolean;
   handGestureEnabled: boolean;
-  autoSignalEnabled: boolean;
   onToggleMute: () => void;
-  onToggleHeadCam: () => void;
   onToggleHandGesture: () => void;
-  onToggleAutoSignal: () => void;
   onRestart: () => void;
   onNextScenario: () => void;
 }
@@ -64,71 +55,46 @@ export function AssessorHUD({
   snapshot,
   runState,
   muted,
-  headCamEnabled,
   handGestureEnabled,
-  autoSignalEnabled,
   onToggleMute,
-  onToggleHeadCam,
   onToggleHandGesture,
-  onToggleAutoSignal,
   onRestart,
   onNextScenario,
 }: AssessorHUDProps) {
   const overSpeed = telemetry.speedKmh > telemetry.speedLimitKmh + 1;
-  const mirrorFresh = telemetry.mirrorAgeSec < 4;
-  const headCheckFresh = telemetry.headCheckAgeSec < 3;
 
   return (
     <div className="space-y-2">
-      {/* Ultra-Simple Responsive Driving HUD */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-road-card px-2.5 py-2 sm:px-3.5">
-        {/* Left: Speed + Limit Sign + Mirror/Blind-Spot Status */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-pplate bg-white font-mono text-xs font-black text-slate-950 shadow">
-              {telemetry.speedLimitKmh}
-            </div>
-            <div className="leading-tight">
-              <span
-                className={`font-mono text-xl font-black ${
-                  overSpeed ? "text-rose-400" : "text-white"
-                }`}
-              >
-                {Math.round(telemetry.speedKmh)}
-              </span>
-              <span className="ml-1 text-[10px] font-semibold text-slate-400">
-                km/h
-              </span>
-            </div>
+      {/* Clean Minimal Driving HUD */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-road-card px-3 py-2">
+        {/* Left: Speed + Limit */}
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-pplate bg-white font-mono text-xs font-black text-slate-950 shadow">
+            {telemetry.speedLimitKmh}
           </div>
-
-          <div className="hidden h-6 w-px bg-slate-800 sm:block" />
-
-          <span
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition-colors ${
-              mirrorFresh
-                ? "border-sky-400/70 bg-sky-500/15 text-sky-300"
-                : "border-slate-800 bg-slate-900 text-slate-400"
-            }`}
-          >
-            <Eye className="h-3.5 w-3.5" />
-            {headCamEnabled ? "↑ Mirror" : "Mirror"}
-          </span>
-
-          <span
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition-colors ${
-              headCheckFresh
-                ? "border-lplate/70 bg-lplate/15 text-lplate"
-                : "border-slate-800 bg-slate-900 text-slate-400"
-            }`}
-          >
-            <ScanEye className="h-3.5 w-3.5" />
-            {headCamEnabled ? "→ Blind Spot" : "Blind Spot"}
-          </span>
+          <div className="leading-tight">
+            <span
+              className={`font-mono text-xl font-black ${
+                overSpeed ? "text-rose-400" : "text-white"
+              }`}
+            >
+              {Math.round(telemetry.speedKmh)}
+            </span>
+            <span className="ml-1 text-[10px] font-semibold text-slate-400">
+              km/h
+            </span>
+          </div>
+          {telemetry.checkpointProgress && (
+            <span className="inline-flex items-center gap-1 rounded-lg border border-highway/40 bg-highway/10 px-2 py-1 font-mono text-[11px] font-black text-green-300">
+              <Flag className="h-3 w-3" />
+              {telemetry.checkpointProgress.current}/
+              {telemetry.checkpointProgress.total}
+            </span>
+          )}
         </div>
 
-        {/* Right: Hand Gestures + Head Cam + Auto-Signal + Score + Mute */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        {/* Right: Hand Gestures + Timer + Score + Mute */}
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={onToggleHandGesture}
@@ -139,49 +105,8 @@ export function AssessorHUD({
             }`}
           >
             <Hand className="h-3.5 w-3.5" />
-            <span>{handGestureEnabled ? "Hand Gestures ON" : "Hand Gestures"}</span>
+            <span>{handGestureEnabled ? "Gestures ON" : "Hand Gestures"}</span>
           </button>
-
-          <button
-            type="button"
-            onClick={onToggleHeadCam}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition-all ${
-              headCamEnabled
-                ? "border-highway bg-highway/20 text-green-300 shadow-glowGreen"
-                : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:text-white"
-            }`}
-          >
-            {headCamEnabled ? (
-              <Camera className="h-3.5 w-3.5" />
-            ) : (
-              <CameraOff className="h-3.5 w-3.5" />
-            )}
-            <span className="hidden sm:inline">
-              {headCamEnabled ? "Head Cam ON" : "Head Cam"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleAutoSignal}
-            title="Automatically flick indicators when steering across lanes or exiting roundabouts"
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-bold transition-colors ${
-              autoSignalEnabled
-                ? "border-blue-500/50 bg-blue-500/15 text-blue-300"
-                : "border-slate-800 bg-slate-900 text-slate-400"
-            }`}
-          >
-            <Sparkles className="h-3 w-3" />
-            Auto-Signal {autoSignalEnabled ? "ON" : "OFF"}
-          </button>
-
-          {telemetry.checkpointProgress && (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-highway/40 bg-highway/10 px-2 py-1 font-mono text-[11px] font-black text-green-300">
-              <Flag className="h-3 w-3" />
-              {telemetry.checkpointProgress.current}/
-              {telemetry.checkpointProgress.total}
-            </span>
-          )}
 
           {telemetry.timeLeftSec !== undefined && (
             <span
