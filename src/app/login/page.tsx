@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   BookOpen,
   Crown,
-  ExternalLink,
 } from "lucide-react";
 import {
   fetchNetlifyIdentityStatus,
@@ -65,19 +64,11 @@ function LoginContent() {
       if (!res.started) {
         if (res.reason === "localhost") {
           setGoogleNotice(
-            "Google Sign-In via Netlify Identity runs on https://drivereadyau.netlify.app (Identity does not run on localhost)."
-          );
-        } else if (res.reason === "identity-disabled") {
-          setGoogleNotice(
-            "Netlify Identity is not enabled yet. Click the link below to enable Identity & Google provider."
-          );
-        } else if (res.reason === "google-disabled") {
-          setGoogleNotice(
-            "Google provider is not enabled yet in Netlify Identity settings. Turn on Google under External Providers."
+            "Google Sign-In is available on the live DriveReady AU web app."
           );
         } else {
           setGoogleNotice(
-            "Unable to start Google Sign-In right now. Check Netlify Identity settings."
+            "Google Sign-In is temporarily unavailable. Please try again in a moment."
           );
         }
       }
@@ -136,17 +127,6 @@ function LoginContent() {
         {googleNotice && (
           <div className="rounded-xl border border-lplate/40 bg-lplate/10 p-3.5 text-xs leading-relaxed text-lplate">
             <p>{googleNotice}</p>
-            {!identityStatus.isLocalhost && (
-              <a
-                href="https://app.netlify.com/projects/drivereadyau/identity"
-                target="_blank"
-                rel="noreferrer"
-                className="mt-2 inline-flex items-center gap-1 font-bold underline"
-              >
-                Enable Google in Netlify Identity
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            )}
           </div>
         )}
       </div>

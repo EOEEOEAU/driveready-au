@@ -99,7 +99,7 @@ const COPY: Record<GuideLang, GuideCopy> = {
         step: "Step A",
         title: "Pass the Human Verification Check",
         points: [
-          "Open https://drivereadyau.netlify.app to view the Sign-In page.",
+          "Open the DriveReady AU Sign-In page in your browser.",
           "Press and drag the yellow L-plate smoothly along the track into the green drop zone, then release.",
           "Once 'Human Verification Passed' appears, Continue with Google unlocks for your browser session.",
         ],
@@ -228,7 +228,7 @@ const COPY: Record<GuideLang, GuideCopy> = {
         step: "步驟 A",
         title: "完成真人驗證（Human Verification Check）",
         points: [
-          "前往 https://drivereadyau.netlify.app 開啟登入頁面。",
+          "開啟 DriveReady AU 登入頁面。",
           "按住黃色 L 牌圖示，沿道路滑槽平順拖曳至綠色目標框內再放開。",
           "出現「Human Verification Passed」綠色提示後，「Continue with Google」按鈕即自動啟用。",
         ],
