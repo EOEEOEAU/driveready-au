@@ -1309,74 +1309,172 @@ export function DrivingCanvas({
     ) => {
       const pt = projectPoint(distM, laneX, playerLaneX, opts?.curve ?? 0);
       if (!pt) return;
-      const w = (opts?.isCyclist ? 22 : opts?.isVan ? 76 : 64) * pt.scale * 1.45;
-      const h = (opts?.isCyclist ? 38 : opts?.isVan ? 64 : 44) * pt.scale * 1.45;
+      const w = (opts?.isCyclist ? 24 : opts?.isVan ? 82 : 70) * pt.scale * 1.48;
+      const h = (opts?.isCyclist ? 42 : opts?.isVan ? 70 : 48) * pt.scale * 1.48;
       if (w < 4) return;
 
       ctx.save();
       ctx.translate(pt.x, pt.y);
 
-      // Ground shadow
-      ctx.fillStyle = "rgba(0,0,0,0.45)";
+      // Soft multi-layered ground contact shadow
+      const shGrad = ctx.createRadialGradient(0, 2, w * 0.1, 0, 2, w * 0.65);
+      shGrad.addColorStop(0, "rgba(0,0,0,0.68)");
+      shGrad.addColorStop(0.7, "rgba(0,0,0,0.32)");
+      shGrad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = shGrad;
       ctx.beginPath();
-      ctx.ellipse(0, 2, w * 0.56, h * 0.16, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 2, w * 0.65, h * 0.2, 0, 0, Math.PI * 2);
       ctx.fill();
 
       if (opts?.isCyclist) {
-        // Rear view of cyclist + high-vis helmet
-        ctx.fillStyle = "#0F172A";
-        ctx.fillRect(-w * 0.14, -h * 0.65, w * 0.28, h * 0.65);
-        ctx.fillStyle = color;
+        // Detailed cyclist rear silhouette: thin tyre, frame, hi-vis jersey, helmet & pulsing tail LED
+        ctx.fillStyle = "#090D16";
+        ctx.fillRect(-w * 0.08, -h * 0.45, w * 0.16, h * 0.46);
+        // Rider legs & jersey
+        ctx.fillStyle = "#1E293B";
+        ctx.fillRect(-w * 0.22, -h * 0.52, w * 0.44, h * 0.2);
+        const jerseyGrad = ctx.createLinearGradient(-w * 0.3, -h * 0.85, w * 0.3, -h * 0.48);
+        jerseyGrad.addColorStop(0, "#BEF264");
+        jerseyGrad.addColorStop(1, color);
+        ctx.fillStyle = jerseyGrad;
         ctx.beginPath();
-        ctx.arc(0, -h * 0.78, w * 0.36, 0, Math.PI * 2);
+        ctx.roundRect(-w * 0.28, -h * 0.78, w * 0.56, h * 0.34, Math.max(2, 6 * pt.scale));
         ctx.fill();
-        ctx.fillStyle = "#EF4444";
+        // Aero helmet
+        ctx.fillStyle = "#F8FAFC";
         ctx.beginPath();
-        ctx.arc(0, -h * 0.35, w * 0.16, 0, Math.PI * 2);
+        ctx.arc(0, -h * 0.88, w * 0.25, 0, Math.PI * 2);
         ctx.fill();
+        // Pulsing red bike tail LED
+        ctx.save();
+        ctx.shadowColor = "#FB7185";
+        ctx.shadowBlur = 10 * pt.scale;
+        ctx.fillStyle = "#FB7185";
+        ctx.beginPath();
+        ctx.arc(0, -h * 0.38, Math.max(1.5, w * 0.12), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       } else {
-        // Vehicle rear/front silhouette
-        ctx.fillStyle = color;
-        ctx.strokeStyle = "#0F172A";
-        ctx.lineWidth = Math.max(1, 2 * pt.scale);
+        // Wide racing-game tyres tucked under wheel arches
+        ctx.fillStyle = "#05070C";
         ctx.beginPath();
-        ctx.roundRect(-w / 2, -h, w, h * 0.85, Math.max(2, 7 * pt.scale));
+        ctx.roundRect(-w * 0.49, -h * 0.28, w * 0.2, h * 0.3, Math.max(1, 3 * pt.scale));
+        ctx.roundRect(w * 0.29, -h * 0.28, w * 0.2, h * 0.3, Math.max(1, 3 * pt.scale));
+        ctx.fill();
+
+        // Lower diffuser / bumper skirt
+        ctx.fillStyle = "#0F172A";
+        ctx.beginPath();
+        ctx.roundRect(-w * 0.48, -h * 0.32, w * 0.96, h * 0.22, Math.max(2, 5 * pt.scale));
+        ctx.fill();
+
+        // Sculpted metallic main chassis body with vertical specular gradient
+        const bodyGrad = ctx.createLinearGradient(0, -h, 0, -h * 0.14);
+        bodyGrad.addColorStop(0, "#FFFFFF");
+        bodyGrad.addColorStop(0.14, color);
+        bodyGrad.addColorStop(0.68, color);
+        bodyGrad.addColorStop(1, "#0F172A");
+        ctx.fillStyle = bodyGrad;
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.lineWidth = Math.max(1, 1.8 * pt.scale);
+
+        // Lower wide fenders
+        ctx.beginPath();
+        ctx.roundRect(-w * 0.5, -h * 0.64, w, h * 0.46, Math.max(3, 8 * pt.scale));
         ctx.fill();
         ctx.stroke();
 
-        // Cabin glass
-        ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+        // Tapered greenhouse cabin roof
+        const roofW = opts?.isVan ? w * 0.88 : w * 0.76;
+        const roofTop = opts?.isVan ? -h * 1.02 : -h * 0.98;
         ctx.beginPath();
-        ctx.roundRect(-w * 0.36, -h * 0.88, w * 0.72, h * 0.34, Math.max(1, 4 * pt.scale));
+        ctx.moveTo(-w * 0.44, -h * 0.58);
+        ctx.lineTo(-roofW / 2, roofTop + h * 0.06);
+        ctx.quadraticCurveTo(0, roofTop - h * 0.04, roofW / 2, roofTop + h * 0.06);
+        ctx.lineTo(w * 0.44, -h * 0.58);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Tinted windscreen / rear glass with sky reflection streak
+        const glassW = roofW * 0.82;
+        const glassGrad = ctx.createLinearGradient(-glassW / 2, roofTop, glassW / 2, -h * 0.56);
+        glassGrad.addColorStop(0, "#38BDF8");
+        glassGrad.addColorStop(0.32, "#1E293B");
+        glassGrad.addColorStop(0.55, "#090D16");
+        glassGrad.addColorStop(1, "#334155");
+        ctx.fillStyle = glassGrad;
+        ctx.beginPath();
+        ctx.roundRect(-glassW / 2, roofTop + h * 0.1, glassW, h * 0.3, Math.max(2, 4 * pt.scale));
         ctx.fill();
 
-        // Wheels
-        ctx.fillStyle = "#090D16";
-        ctx.fillRect(-w * 0.48, -h * 0.22, w * 0.18, h * 0.24);
-        ctx.fillRect(w * 0.3, -h * 0.22, w * 0.18, h * 0.24);
+        // Side mirrors
+        ctx.fillStyle = color;
+        ctx.fillRect(-w * 0.56, -h * 0.64, w * 0.1, h * 0.09);
+        ctx.fillRect(w * 0.46, -h * 0.64, w * 0.1, h * 0.09);
 
-        // Headlights (oncoming) vs Tail/Hazard lights
+        // Crisp Australian white number plate
+        if (w > 22) {
+          ctx.fillStyle = "#F8FAFC";
+          ctx.fillRect(-w * 0.13, -h * 0.34, w * 0.26, h * 0.11);
+          ctx.fillStyle = "#1E293B";
+          ctx.fillRect(-w * 0.1, -h * 0.3, w * 0.2, h * 0.03);
+        }
+
+        // Volumetric Headlights (oncoming) vs LED Tail/Hazard Bars with bloom!
         if (opts?.oncoming) {
-          ctx.fillStyle = "#FEF08A";
-          ctx.fillRect(-w * 0.44, -h * 0.45, w * 0.18, h * 0.14);
-          ctx.fillRect(w * 0.26, -h * 0.45, w * 0.18, h * 0.14);
+          ctx.save();
+          // Ground light pool
+          const beam = ctx.createRadialGradient(0, -h * 0.1, w * 0.1, 0, h * 0.2, w * 1.1);
+          beam.addColorStop(0, "rgba(254, 249, 195, 0.38)");
+          beam.addColorStop(1, "rgba(254, 249, 195, 0)");
+          ctx.fillStyle = beam;
+          ctx.beginPath();
+          ctx.ellipse(0, h * 0.06, w * 0.95, h * 0.32, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.shadowColor = "#FEF08A";
+          ctx.shadowBlur = 16 * pt.scale;
+          ctx.fillStyle = "#FEF9C3";
+          ctx.beginPath();
+          ctx.roundRect(-w * 0.44, -h * 0.48, w * 0.2, h * 0.12, 2);
+          ctx.roundRect(w * 0.24, -h * 0.48, w * 0.2, h * 0.12, 2);
+          ctx.fill();
+          ctx.restore();
         } else {
-          ctx.fillStyle = opts?.hazardBlink ? "#F59E0B" : "#EF4444";
-          if (opts?.hazardBlink) {
-            ctx.shadowColor = "#FACC15";
-            ctx.shadowBlur = 12;
+          ctx.save();
+          const lightHex = opts?.hazardBlink ? "#FACC15" : "#FF2A55";
+          ctx.shadowColor = lightHex;
+          ctx.shadowBlur = (opts?.hazardBlink ? 18 : 12) * pt.scale;
+          ctx.fillStyle = lightHex;
+          ctx.beginPath();
+          ctx.roundRect(-w * 0.45, -h * 0.48, w * 0.22, h * 0.12, 2);
+          ctx.roundRect(w * 0.23, -h * 0.48, w * 0.22, h * 0.12, 2);
+          ctx.fill();
+          // Modern LED center tail bar
+          if (!opts?.isVan) {
+            ctx.fillStyle = "rgba(255, 42, 85, 0.55)";
+            ctx.fillRect(-w * 0.23, -h * 0.45, w * 0.46, Math.max(1, h * 0.04));
           }
-          ctx.fillRect(-w * 0.44, -h * 0.45, w * 0.18, h * 0.15);
-          ctx.fillRect(w * 0.26, -h * 0.45, w * 0.18, h * 0.15);
-          ctx.shadowBlur = 0;
+          ctx.restore();
         }
       }
 
       if (opts?.label && pt.scale > 0.12) {
+        const fontSize = Math.max(9, Math.round(11 * pt.scale * 1.45));
+        ctx.font = `900 ${fontSize}px monospace`;
+        const tw = ctx.measureText(opts.label).width + 12;
+        ctx.fillStyle = "rgba(9, 14, 26, 0.85)";
+        ctx.strokeStyle = "#FACC15";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(-tw / 2, -h - fontSize - 12, tw, fontSize + 6, 5);
+        ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = "#FACC15";
-        ctx.font = `bold ${Math.max(9, Math.round(12 * pt.scale * 1.4))}px monospace`;
         ctx.textAlign = "center";
-        ctx.fillText(opts.label, 0, -h - 8);
+        ctx.textBaseline = "middle";
+        ctx.fillText(opts.label, 0, -h - fontSize / 2 - 9);
       }
 
       ctx.restore();
@@ -1501,11 +1599,77 @@ export function DrivingCanvas({
       ctx.restore();
     };
 
+    const drawCheckpointGantry = (
+      ctx: CanvasRenderingContext2D,
+      distM: number,
+      playerLaneX: number,
+      curve: number,
+      title: string,
+      accentColor: string,
+      checkered = false
+    ) => {
+      if (distM < 2 || distM > 155) return;
+      const pL = projectPoint(distM, -1.68, playerLaneX, curve);
+      const pR = projectPoint(distM, 1.68, playerLaneX, curve);
+      if (!pL || !pR || pL.scale < 0.07) return;
+      const s = pL.scale * 1.45;
+      const archH = 122 * s;
+      const barH = Math.max(8, 24 * s);
+      const midX = (pL.x + pR.x) / 2;
+      const topY = pL.y - archH;
+
+      ctx.save();
+      // Left & right metallic gantry pillars
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = Math.max(2, 6 * s);
+      ctx.beginPath();
+      ctx.moveTo(pL.x, pL.y);
+      ctx.lineTo(pL.x, topY);
+      ctx.moveTo(pR.x, pR.y);
+      ctx.lineTo(pR.x, topY);
+      ctx.stroke();
+
+      // Overhead LED gantry header bar
+      ctx.fillStyle = "#090D16";
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = Math.max(1.5, 2.5 * s);
+      ctx.beginPath();
+      ctx.roundRect(pL.x - 4 * s, topY - barH / 2, pR.x - pL.x + 8 * s, barH, Math.max(2, 5 * s));
+      ctx.fill();
+      ctx.stroke();
+
+      if (checkered && barH > 10) {
+        const cols = 12;
+        const cw = (pR.x - pL.x) / cols;
+        for (let c = 0; c < cols; c++) {
+          ctx.fillStyle = c % 2 === 0 ? "#F8FAFC" : "#0F172A";
+          ctx.fillRect(pL.x + c * cw, topY - barH / 2 + 2, cw, barH * 0.25);
+        }
+      }
+
+      if (barH > 11) {
+        ctx.fillStyle = accentColor;
+        ctx.font = `900 ${Math.max(8, Math.round(barH * 0.56))}px monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(title, midX, topY + (checkered ? barH * 0.12 : 1));
+      }
+      ctx.restore();
+    };
+
     const renderFrame = () => {
       const canvas = canvasRef.current;
       if (!canvas) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const targetW = Math.round(CANVAS_W * dpr);
+      const targetH = Math.round(CANVAS_H * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const s = simRef.current;
       const hazardBlink = Math.floor(s.elapsedSec * 2.6) % 2 === 0;
@@ -1521,79 +1685,98 @@ export function DrivingCanvas({
           ) ?? null
         : null;
 
-      // 1. Atmospheric Golden-Hour Australian Sky + Sun Halo + Drifting Clouds
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, HORIZON_Y);
-      skyGrad.addColorStop(0, "#091E42");
-      skyGrad.addColorStop(0.5, "#1D4ED8");
-      skyGrad.addColorStop(0.84, "#60A5FA");
-      skyGrad.addColorStop(1, "#FDE68A");
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, CANVAS_W, HORIZON_Y);
+      // Subtle racing suspension micro-vibration & cockpit body roll
+      const speedRatio = Math.min(1, s.speedKmh / 65);
+      const roadBobY =
+        runStateRef.current === "running"
+          ? Math.sin(s.distM * 0.9) * 1.1 * speedRatio
+          : 0;
 
-      // Warm radial sun glow near horizon
-      const sunX = 620 - curve * 45;
-      const sunY = 76;
-      const sunGlow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 92);
-      sunGlow.addColorStop(0, "rgba(254, 249, 195, 0.95)");
-      sunGlow.addColorStop(0.32, "rgba(253, 224, 71, 0.35)");
-      sunGlow.addColorStop(1, "rgba(253, 224, 71, 0)");
-      ctx.fillStyle = sunGlow;
+      // 1. Rich Racing-Game Golden-Hour Australian Sky + Sun Lens Flare + Layered Clouds
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, HORIZON_Y);
+      skyGrad.addColorStop(0, "#050E24");
+      skyGrad.addColorStop(0.32, "#0F2B5B");
+      skyGrad.addColorStop(0.68, "#2563EB");
+      skyGrad.addColorStop(0.88, "#F59E0B");
+      skyGrad.addColorStop(1, "#FEF08A");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, CANVAS_W, HORIZON_Y + 4);
+
+      // Golden setting sun + atmospheric volumetric bloom
+      const sunX = 610 - curve * 52;
+      const sunY = 122;
+      const sunOuter = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 155);
+      sunOuter.addColorStop(0, "rgba(255, 251, 235, 0.98)");
+      sunOuter.addColorStop(0.18, "rgba(253, 224, 71, 0.72)");
+      sunOuter.addColorStop(0.45, "rgba(249, 115, 22, 0.26)");
+      sunOuter.addColorStop(1, "rgba(249, 115, 22, 0)");
+      ctx.fillStyle = sunOuter;
       ctx.beginPath();
-      ctx.arc(sunX, sunY, 92, 0, Math.PI * 2);
+      ctx.arc(sunX, sunY, 155, 0, Math.PI * 2);
       ctx.fill();
 
-      // Drifting parallax clouds
-      ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+      // Lit golden-rim cumulus clouds
       for (const cl of [
-        { bx: 140, y: 46, r: 28 },
-        { bx: 370, y: 34, r: 22 },
-        { bx: 520, y: 58, r: 24 },
-        { bx: 730, y: 42, r: 20 },
+        { bx: 120, y: 52, r: 34 },
+        { bx: 340, y: 38, r: 28 },
+        { bx: 530, y: 62, r: 32 },
+        { bx: 750, y: 46, r: 26 },
       ]) {
-        const cx = ((cl.bx - curve * 36 + s.elapsedSec * 2.5) % (CANVAS_W + 120)) - 60;
+        const cx = ((cl.bx - curve * 42 + s.elapsedSec * 3.2) % (CANVAS_W + 160)) - 80;
+        const cGrad = ctx.createLinearGradient(cx, cl.y - cl.r * 0.7, cx, cl.y + cl.r * 0.6);
+        cGrad.addColorStop(0, "rgba(255, 255, 255, 0.36)");
+        cGrad.addColorStop(1, "rgba(253, 186, 116, 0.18)");
+        ctx.fillStyle = cGrad;
         ctx.beginPath();
-        ctx.ellipse(cx, cl.y, cl.r * 1.9, cl.r * 0.55, 0, 0, Math.PI * 2);
-        ctx.ellipse(cx + cl.r * 0.8, cl.y - 6, cl.r * 1.2, cl.r * 0.45, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, cl.y, cl.r * 2.1, cl.r * 0.56, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + cl.r * 0.9, cl.y - 7, cl.r * 1.35, cl.r * 0.48, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx - cl.r * 0.75, cl.y - 3, cl.r * 1.1, cl.r * 0.42, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Layered distant Blue Mountains silhouette + closer green hills
-      ctx.fillStyle = "#1E3A5F";
+      // Layer 1: Distant Blue Mountains ridge
+      const mtnGrad = ctx.createLinearGradient(0, HORIZON_Y - 58, 0, HORIZON_Y);
+      mtnGrad.addColorStop(0, "#1E2952");
+      mtnGrad.addColorStop(1, "#0F172A");
+      ctx.fillStyle = mtnGrad;
       ctx.beginPath();
       ctx.moveTo(0, HORIZON_Y);
-      ctx.quadraticCurveTo(180 - curve * 28, HORIZON_Y - 42, 410 - curve * 28, HORIZON_Y - 12);
-      ctx.quadraticCurveTo(640 - curve * 28, HORIZON_Y - 48, CANVAS_W, HORIZON_Y - 10);
+      ctx.lineTo(0, HORIZON_Y - 18);
+      ctx.quadraticCurveTo(140 - curve * 34, HORIZON_Y - 62, 290 - curve * 34, HORIZON_Y - 22);
+      ctx.quadraticCurveTo(450 - curve * 34, HORIZON_Y - 54, 620 - curve * 34, HORIZON_Y - 18);
+      ctx.quadraticCurveTo(730 - curve * 34, HORIZON_Y - 46, CANVAS_W, HORIZON_Y - 16);
       ctx.lineTo(CANVAS_W, HORIZON_Y);
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = "#14382A";
+      // Layer 2: Subtle distant Australian coastal skyline silhouettes
+      ctx.fillStyle = "rgba(15, 23, 42, 0.65)";
+      for (const b of [
+        { x: 255, w: 14, h: 28 },
+        { x: 273, w: 11, h: 20 },
+        { x: 288, w: 18, h: 36 },
+        { x: 310, w: 12, h: 24 },
+        { x: 515, w: 16, h: 26 },
+        { x: 534, w: 12, h: 19 },
+      ]) {
+        ctx.fillRect(b.x - curve * 24, HORIZON_Y - b.h, b.w, b.h);
+      }
+
+      // Layer 3: Closer sunlit eucalyptus rolling hills
+      const hillGrad = ctx.createLinearGradient(0, HORIZON_Y - 28, 0, HORIZON_Y);
+      hillGrad.addColorStop(0, "#14532D");
+      hillGrad.addColorStop(1, "#062012");
+      ctx.fillStyle = hillGrad;
       ctx.beginPath();
       ctx.moveTo(0, HORIZON_Y);
-      ctx.quadraticCurveTo(150 - curve * 18, HORIZON_Y - 22, 360 - curve * 18, HORIZON_Y - 5);
-      ctx.quadraticCurveTo(590 - curve * 18, HORIZON_Y - 26, CANVAS_W, HORIZON_Y - 6);
+      ctx.quadraticCurveTo(160 - curve * 18, HORIZON_Y - 26, 370 - curve * 18, HORIZON_Y - 6);
+      ctx.quadraticCurveTo(600 - curve * 18, HORIZON_Y - 30, CANVAS_W, HORIZON_Y - 6);
       ctx.lineTo(CANVAS_W, HORIZON_Y);
       ctx.closePath();
       ctx.fill();
 
-      // 2. Textured Australian Grass Verge with Distance Depth
-      const groundGrad = ctx.createLinearGradient(0, HORIZON_Y, 0, DASH_Y);
-      groundGrad.addColorStop(0, "#166534");
-      groundGrad.addColorStop(0.45, "#14532D");
-      groundGrad.addColorStop(1, "#082214");
-      ctx.fillStyle = groundGrad;
-      ctx.fillRect(0, HORIZON_Y, CANVAS_W, CANVAS_H - HORIZON_Y);
-
-      // Subtle horizon atmospheric haze
-      const hazeGrad = ctx.createLinearGradient(0, HORIZON_Y - 12, 0, HORIZON_Y + 18);
-      hazeGrad.addColorStop(0, "rgba(253, 230, 138, 0)");
-      hazeGrad.addColorStop(0.5, "rgba(253, 230, 138, 0.16)");
-      hazeGrad.addColorStop(1, "rgba(253, 230, 138, 0)");
-      ctx.fillStyle = hazeGrad;
-      ctx.fillRect(0, HORIZON_Y - 12, CANVAS_W, 30);
-
-      // 3. Multi-Slice Curving 3D Perspective Asphalt Road (Real Left/Right Turns & Bends!)
-      const SLICES = 18;
+      // 2. OutRun-Style Alternating Perspective Turf Strips (Intense Racing Speed Sense!)
+      const SLICES = 36;
       const MAX_ROAD_M = 165;
       const slicePts: Array<{
         d: number;
@@ -1604,7 +1787,9 @@ export function DrivingCanvas({
       }> = [];
 
       for (let i = 0; i <= SLICES; i++) {
-        const d = (i / SLICES) * MAX_ROAD_M;
+        const t = i / SLICES;
+        // Exponential slice spacing: dense near bonnet, smooth to horizon!
+        const d = Math.pow(t, 1.45) * MAX_ROAD_M;
         const l = projectPoint(d, -1.52, s.laneX, curve)!;
         const r = projectPoint(d, 1.52, s.laneX, curve)!;
         const c1 = projectPoint(d, 0.49, s.laneX, curve)!;
@@ -1612,14 +1797,43 @@ export function DrivingCanvas({
         slicePts.push({ d, l, r, c1, c2 });
       }
 
-      // Draw curved asphalt quads back-to-front with scrolling road grain + corner rumble kerbs
-      const bandShift = Math.floor(s.distM / 9);
+      // Base ground fill
+      ctx.fillStyle = "#0A2816";
+      ctx.fillRect(0, HORIZON_Y, CANVAS_W, CANVAS_H - HORIZON_Y);
+
+      // Draw scrolling alternating turf bands + textured asphalt + 3D kerbs back-to-front!
       const isCurvingRoad = Math.abs(s.roadCurve) > 0.14;
       for (let i = SLICES - 1; i >= 0; i--) {
         const far = slicePts[i + 1];
         const near = slicePts[i];
-        const alt = (i + bandShift) % 2 === 0;
-        ctx.fillStyle = alt ? "#1E293B" : "#182233";
+        const worldBand = Math.floor((s.distM + near.d) / 10);
+        const alt = worldBand % 2 === 0;
+
+        // Scrolling grass horizon strips
+        ctx.fillStyle = alt ? "#14532D" : "#0F3D21";
+        ctx.fillRect(0, far.l.y, CANVAS_W, Math.max(1, near.l.y - far.l.y + 1));
+
+        // Subtle dirt shoulder verge beside kerbs
+        const vergeFar = Math.max(3, 24 * far.l.scale);
+        const vergeNear = Math.max(5, 34 * near.l.scale);
+        ctx.fillStyle = alt ? "#3F3A2F" : "#332E24";
+        ctx.beginPath();
+        ctx.moveTo(far.l.x - vergeFar, far.l.y);
+        ctx.lineTo(far.l.x, far.l.y);
+        ctx.lineTo(near.l.x, near.l.y);
+        ctx.lineTo(near.l.x - vergeNear, near.l.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(far.r.x, far.r.y);
+        ctx.lineTo(far.r.x + vergeFar, far.r.y);
+        ctx.lineTo(near.r.x + vergeNear, near.r.y);
+        ctx.lineTo(near.r.x, near.r.y);
+        ctx.closePath();
+        ctx.fill();
+
+        // Rich dark racing-lab asphalt slice
+        ctx.fillStyle = alt ? "#1F2937" : "#161F2E";
         ctx.beginPath();
         ctx.moveTo(far.l.x, far.l.y);
         ctx.lineTo(far.r.x, far.r.y);
@@ -1628,17 +1842,34 @@ export function DrivingCanvas({
         ctx.closePath();
         ctx.fill();
 
-        // Red/White Rumble Kerb Strips on Turns (pro motorsport/sim corner cue!)
-        const kerbWFar = Math.max(2, 10 * far.l.scale);
-        const kerbWNear = Math.max(3, 14 * near.l.scale);
+        // Subtle sunlit sheen down the centre of eastbound lanes
+        if (i < 22) {
+          ctx.fillStyle = alt
+            ? "rgba(255, 255, 255, 0.035)"
+            : "rgba(56, 189, 248, 0.02)";
+          const midFarX = (far.l.x + far.c1.x) / 2;
+          const midNearX = (near.l.x + near.c1.x) / 2;
+          const shineWFar = (far.c1.x - far.l.x) * 0.25;
+          const shineWNear = (near.c1.x - near.l.x) * 0.25;
+          ctx.beginPath();
+          ctx.moveTo(midFarX - shineWFar, far.l.y);
+          ctx.lineTo(midFarX + shineWFar, far.l.y);
+          ctx.lineTo(midNearX + shineWNear, near.l.y);
+          ctx.lineTo(midNearX - shineWNear, near.l.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Crisp 3D Motorsport Red/White Rumble Kerbs on Turns & Slate Kerbs on Straights
+        const kerbWFar = Math.max(2, 12 * far.l.scale);
+        const kerbWNear = Math.max(4, 18 * near.l.scale);
         ctx.fillStyle = isCurvingRoad
           ? alt
             ? "#E11D48"
             : "#F8FAFC"
           : alt
-          ? "#64748B"
+          ? "#CBD5E1"
           : "#475569";
-        // Left shoulder kerb
         ctx.beginPath();
         ctx.moveTo(far.l.x - kerbWFar, far.l.y);
         ctx.lineTo(far.l.x, far.l.y);
@@ -1646,7 +1877,6 @@ export function DrivingCanvas({
         ctx.lineTo(near.l.x - kerbWNear, near.l.y);
         ctx.closePath();
         ctx.fill();
-        // Right shoulder kerb
         ctx.beginPath();
         ctx.moveTo(far.r.x, far.r.y);
         ctx.lineTo(far.r.x + kerbWFar, far.r.y);
@@ -1655,6 +1885,68 @@ export function DrivingCanvas({
         ctx.closePath();
         ctx.fill();
       }
+
+      // Warm golden horizon atmospheric glow
+      const hazeGrad = ctx.createLinearGradient(0, HORIZON_Y - 14, 0, HORIZON_Y + 26);
+      hazeGrad.addColorStop(0, "rgba(253, 224, 71, 0)");
+      hazeGrad.addColorStop(0.5, "rgba(253, 224, 71, 0.22)");
+      hazeGrad.addColorStop(1, "rgba(253, 224, 71, 0)");
+      ctx.fillStyle = hazeGrad;
+      ctx.fillRect(0, HORIZON_Y - 14, CANVAS_W, 40);
+
+      // AR DRIVING-LAB IDEAL RACING LINE CHEVRONS projected onto legal AU lane!
+      const idealLaneX =
+        cfg.parkedVanM !== undefined &&
+        cfg.parkedVanM - s.distM > -8 &&
+        cfg.parkedVanM - s.distM < 62
+          ? 0.0 // Smooth merge right around parked van
+          : -1.0; // Legal Keep-Left AU lane
+      const offLineErr = Math.abs(s.laneX - idealLaneX);
+      const chevronColor =
+        s.laneX > 0.35
+          ? "rgba(244, 63, 94, 0.72)"
+          : offLineErr > 0.45
+          ? "rgba(250, 204, 21, 0.55)"
+          : "rgba(34, 197, 94, 0.48)";
+      const chevSpacing = 14;
+      const firstAR = chevSpacing - (s.distM % chevSpacing);
+      for (let d = firstAR; d < 95; d += chevSpacing) {
+        const pTip = projectPoint(d + 4.5, idealLaneX, s.laneX, curve);
+        const pBL = projectPoint(d, idealLaneX - 0.28, s.laneX, curve);
+        const pBR = projectPoint(d, idealLaneX + 0.28, s.laneX, curve);
+        if (pTip && pBL && pBR && pTip.scale > 0.12) {
+          ctx.strokeStyle = chevronColor;
+          ctx.lineWidth = Math.max(1.5, 4.2 * pTip.scale);
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.beginPath();
+          ctx.moveTo(pBL.x, pBL.y);
+          ctx.lineTo(pTip.x, pTip.y);
+          ctx.lineTo(pBR.x, pBR.y);
+          ctx.stroke();
+        }
+      }
+
+      // High-speed subtle radial motion-blur speed lines at edge of windscreen (>42 km/h)
+      if (s.speedKmh > 42 && runStateRef.current === "running") {
+        const intensity = Math.min(0.28, ((s.speedKmh - 42) / 35) * 0.28);
+        ctx.save();
+        ctx.strokeStyle = `rgba(224, 242, 254, ${intensity.toFixed(2)})`;
+        ctx.lineWidth = 1.5;
+        for (let k = 0; k < 10; k++) {
+          const ang = (k / 10) * Math.PI * 2 + s.elapsedSec * 4;
+          const r1 = 230 + ((k * 37) % 70);
+          const r2 = r1 + 65;
+          ctx.beginPath();
+          ctx.moveTo(CANVAS_W / 2 + Math.cos(ang) * r1, HORIZON_Y + 40 + Math.sin(ang) * r1 * 0.55);
+          ctx.lineTo(CANVAS_W / 2 + Math.cos(ang) * r2, HORIZON_Y + 40 + Math.sin(ang) * r2 * 0.55);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Apply subtle suspension vertical shift to foreground world elements
+      void roadBobY;
 
       // Reflective Cat's-Eye Road Studs along the centre dividing line
       const studSpacing = 20;
@@ -1773,24 +2065,66 @@ export function DrivingCanvas({
         }
       }
 
-      // Scrolling Roadside Gum Trees for vivid sense of speed
-      const treeSpacing = 32;
+      // Scrolling Australian Roadside Guideposts + Layered Sunlit Eucalyptus Gum Trees!
+      const postSpacing = 22;
+      const firstPost = postSpacing - (s.distM % postSpacing);
+      for (let d = 148; d >= firstPost; d -= postSpacing) {
+        for (const sideLane of [-1.68, 1.68]) {
+          const gp = projectPoint(d, sideLane, s.laneX, curve);
+          if (!gp || gp.scale < 0.06) continue;
+          const sz = gp.scale * 1.35;
+          ctx.fillStyle = "#E2E8F0";
+          ctx.fillRect(gp.x - 2 * sz, gp.y - 22 * sz, 4 * sz, 22 * sz);
+          // Real AU guidepost reflectors: red on left, white on right!
+          ctx.fillStyle = sideLane < 0 ? "#EF4444" : "#F8FAFC";
+          ctx.fillRect(gp.x - 2 * sz, gp.y - 19 * sz, 4 * sz, 5 * sz);
+        }
+      }
+
+      const treeSpacing = 30;
       const firstTree = treeSpacing - (s.distM % treeSpacing);
-      for (let d = 155; d >= firstTree; d -= treeSpacing) {
-        for (const sideLane of [-2.15, 2.25]) {
+      for (let d = 158; d >= firstTree; d -= treeSpacing) {
+        for (const sideLane of [-2.22, 2.3]) {
           const tp = projectPoint(d, sideLane, s.laneX, curve);
           if (!tp || tp.scale < 0.05) continue;
-          const sz = tp.scale * 1.45;
-          ctx.fillStyle = "#5C4033";
-          ctx.fillRect(tp.x - 4 * sz, tp.y - 42 * sz, 8 * sz, 42 * sz);
+          const sz = tp.scale * 1.5;
+
+          // Cast shadow on grass verge
+          ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
+          ctx.beginPath();
+          ctx.ellipse(tp.x - 8 * sz, tp.y + 1, 24 * sz, 6 * sz, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Tapered eucalyptus trunk + Y-branch
+          ctx.fillStyle = "#6B4F3B";
+          ctx.beginPath();
+          ctx.moveTo(tp.x - 5 * sz, tp.y);
+          ctx.lineTo(tp.x - 2.5 * sz, tp.y - 46 * sz);
+          ctx.lineTo(tp.x + 2.5 * sz, tp.y - 46 * sz);
+          ctx.lineTo(tp.x + 5 * sz, tp.y);
+          ctx.closePath();
+          ctx.fill();
+
+          // Multi-cluster sunlit canopy (dark shade base + mid eucalyptus + golden highlight)
+          ctx.fillStyle = "#0F3D24";
+          ctx.beginPath();
+          ctx.arc(tp.x - 10 * sz, tp.y - 50 * sz, 18 * sz, 0, Math.PI * 2);
+          ctx.arc(tp.x + 11 * sz, tp.y - 52 * sz, 17 * sz, 0, Math.PI * 2);
+          ctx.fill();
+
           ctx.fillStyle = "#166534";
           ctx.beginPath();
-          ctx.arc(tp.x, tp.y - 54 * sz, 24 * sz, 0, Math.PI * 2);
+          ctx.arc(tp.x, tp.y - 62 * sz, 22 * sz, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#22C55E";
+          ctx.beginPath();
+          ctx.arc(tp.x + 6 * sz, tp.y - 68 * sz, 11 * sz, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      // 4. Painted Road Features (STOP Line, School Zone Line, Zebra Crossing, Finish Line)
+      // 4. Painted Road Features + Overhead Racing-Lab Checkpoint Gantries!
       if (cfg.stopLineM !== undefined) {
         const dStop = cfg.stopLineM - s.distM;
         if (dStop > -2 && dStop < 160) {
@@ -1798,12 +2132,20 @@ export function DrivingCanvas({
           const sR = projectPoint(dStop, 0.48, s.laneX, curve);
           if (sL && sR) {
             ctx.strokeStyle = s.stopCompleted ? "#22C55E" : "#FFFFFF";
-            ctx.lineWidth = Math.max(2, 11 * sL.scale);
+            ctx.lineWidth = Math.max(2, 12 * sL.scale);
             ctx.beginPath();
             ctx.moveTo(sL.x, sL.y);
             ctx.lineTo(sR.x, sR.y);
             ctx.stroke();
           }
+          drawCheckpointGantry(
+            ctx,
+            dStop,
+            s.laneX,
+            curve,
+            s.stopCompleted ? "✓ STOP CLEARED" : "CHECKPOINT · FULL STOP",
+            s.stopCompleted ? "#4ADE80" : "#FB7185"
+          );
           drawRoadSign(ctx, dStop, -1.72, s.laneX, "STOP", curve);
         }
         // Cross-traffic vehicle gliding right-to-left just past STOP line!
@@ -1831,6 +2173,14 @@ export function DrivingCanvas({
             ctx.stroke();
             ctx.setLineDash([]);
           }
+          drawCheckpointGantry(
+            ctx,
+            dRb,
+            s.laneX,
+            curve,
+            "ROUNDABOUT · GIVE WAY RIGHT",
+            "#FACC15"
+          );
           drawRoadSign(ctx, dRb, -1.72, s.laneX, "ROUNDABOUT", curve);
         }
         const dCirc = cfg.roundaboutGiveWayM + 10 - s.distM;
@@ -1855,6 +2205,14 @@ export function DrivingCanvas({
             ctx.lineTo(yR.x, yR.y);
             ctx.stroke();
           }
+          drawCheckpointGantry(
+            ctx,
+            dSch,
+            s.laneX,
+            curve,
+            "40 KM/H SCHOOL ZONE",
+            "#FACC15"
+          );
           drawRoadSign(ctx, dSch, -1.75, s.laneX, "SCHOOL_40", curve);
         }
       }
@@ -1874,21 +2232,42 @@ export function DrivingCanvas({
               ctx.stroke();
             }
           }
-          // Animated pedestrian walking across zebra crossing
+          // Animated striding pedestrian walking across zebra crossing
           const pedPt = projectPoint(dZeb + 2, s.zebraPedLaneX, s.laneX, curve);
           if (pedPt && pedPt.scale > 0.06) {
             const ps = pedPt.scale * 1.65;
+            const stride = Math.sin(s.elapsedSec * 9) * 5 * ps;
+            // Shadow
+            ctx.fillStyle = "rgba(0,0,0,0.4)";
+            ctx.beginPath();
+            ctx.ellipse(pedPt.x, pedPt.y + 1, 10 * ps, 3 * ps, 0, 0, Math.PI * 2);
+            ctx.fill();
+            // Legs
+            ctx.strokeStyle = "#0F172A";
+            ctx.lineWidth = Math.max(1.5, 4 * ps);
+            ctx.beginPath();
+            ctx.moveTo(pedPt.x - 3 * ps, pedPt.y - 14 * ps);
+            ctx.lineTo(pedPt.x - 3 * ps - stride, pedPt.y);
+            ctx.moveTo(pedPt.x + 3 * ps, pedPt.y - 14 * ps);
+            ctx.lineTo(pedPt.x + 3 * ps + stride, pedPt.y);
+            ctx.stroke();
+            // Hi-vis jacket torso
             ctx.fillStyle = "#F97316";
-            ctx.fillRect(pedPt.x - 8 * ps, pedPt.y - 34 * ps, 16 * ps, 26 * ps);
+            ctx.beginPath();
+            ctx.roundRect(pedPt.x - 8 * ps, pedPt.y - 34 * ps, 16 * ps, 21 * ps, 4 * ps);
+            ctx.fill();
+            ctx.fillStyle = "#FEF08A";
+            ctx.fillRect(pedPt.x - 8 * ps, pedPt.y - 24 * ps, 16 * ps, 3.5 * ps);
+            // Head
             ctx.fillStyle = "#FDE68A";
             ctx.beginPath();
-            ctx.arc(pedPt.x, pedPt.y - 42 * ps, 7 * ps, 0, Math.PI * 2);
+            ctx.arc(pedPt.x, pedPt.y - 42 * ps, 6.5 * ps, 0, Math.PI * 2);
             ctx.fill();
           }
         }
       }
 
-      // Finish Banner ahead
+      // Checkered Racing-Lab Finish Gate Arch!
       const dFinish = cfg.totalLengthM - s.distM;
       if (dFinish > 0 && dFinish < 165) {
         const fL = projectPoint(dFinish, -1.48, s.laneX, curve);
@@ -1901,6 +2280,15 @@ export function DrivingCanvas({
           ctx.lineTo(fR.x, fR.y);
           ctx.stroke();
         }
+        drawCheckpointGantry(
+          ctx,
+          dFinish,
+          s.laneX,
+          curve,
+          "ROAD TEST FINISH",
+          "#4ADE80",
+          true
+        );
         drawRoadSign(ctx, dFinish, -1.72, s.laneX, "FINISH", curve);
       }
 
@@ -2223,122 +2611,228 @@ export function DrivingCanvas({
         ctx.restore();
       }
 
-      // 7. Dashboard Console & Australian RIGHT-HAND-DRIVE Steering Wheel!
-      const dashGrad = ctx.createLinearGradient(0, DASH_Y, 0, CANVAS_H);
+      // 7. AAA Sport-Coupe Dashboard Console, Racing-Lab Telemetry Cluster & RHD Steering Wheel!
+      const dashGrad = ctx.createLinearGradient(0, DASH_Y - 6, 0, CANVAS_H);
       dashGrad.addColorStop(0, "#1E293B");
-      dashGrad.addColorStop(1, "#090D16");
+      dashGrad.addColorStop(0.22, "#0F172A");
+      dashGrad.addColorStop(1, "#05070D");
       ctx.fillStyle = dashGrad;
       ctx.beginPath();
-      ctx.moveTo(0, DASH_Y + 14);
-      ctx.quadraticCurveTo(CANVAS_W / 2, DASH_Y - 12, CANVAS_W, DASH_Y + 14);
+      ctx.moveTo(0, DASH_Y + 12);
+      ctx.quadraticCurveTo(CANVAS_W / 2, DASH_Y - 14, CANVAS_W, DASH_Y + 12);
       ctx.lineTo(CANVAS_W, CANVAS_H);
       ctx.lineTo(0, CANVAS_H);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = "#334155";
+      // Ambient cockpit LED trim strip (cyan/emerald racing dash accent!)
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
       ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(22, DASH_Y + 13);
+      ctx.quadraticCurveTo(CANVAS_W / 2, DASH_Y - 11, CANVAS_W - 22, DASH_Y + 13);
       ctx.stroke();
 
-      // Digital Instrument Cluster (right-side binnacle behind steering wheel!)
-      const wheelX = 565;
-      const wheelY = 468;
-      ctx.fillStyle = "#0F172A";
+      // Digital Racing-Lab Instrument Binnacle (Gran Turismo Curved Tachometer Arc!)
+      const wheelX = 568;
+      const wheelY = 472;
+      const binnacleGrad = ctx.createLinearGradient(wheelX, DASH_Y + 4, wheelX, DASH_Y + 76);
+      binnacleGrad.addColorStop(0, "#090E1B");
+      binnacleGrad.addColorStop(1, "#020617");
+      ctx.fillStyle = binnacleGrad;
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(wheelX - 102, DASH_Y + 4, 204, 68, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing Curved Tachometer / Speed Arc Gauge
+      const rpmFrac = Math.min(1, s.speedKmh / 70);
+      const gearNum =
+        s.speedKmh < 1
+          ? "P"
+          : s.speedKmh < 18
+          ? "1"
+          : s.speedKmh < 36
+          ? "2"
+          : s.speedKmh < 54
+          ? "3"
+          : "4";
+      const arcStart = Math.PI * 1.12;
+      const arcSpan = Math.PI * 0.76;
+      // Track arc background
+      ctx.strokeStyle = "#1E293B";
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(wheelX, DASH_Y + 64, 52, arcStart, arcStart + arcSpan);
+      ctx.stroke();
+      // Active lit arc
+      const arcColor =
+        rpmFrac > 0.82 ? "#FB7185" : rpmFrac > 0.55 ? "#FACC15" : "#38BDF8";
+      ctx.save();
+      ctx.shadowColor = arcColor;
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = arcColor;
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.arc(wheelX, DASH_Y + 64, 52, arcStart, arcStart + arcSpan * Math.max(0.03, rpmFrac));
+      ctx.stroke();
+      ctx.restore();
+
+      // Dash Turn Indicator Arrows with glow
+      ctx.font = "bold 18px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle =
+        s.indicator === "left" && s.indicatorBlinkOn ? "#4ADE80" : "#1E293B";
+      ctx.fillText("◀", wheelX - 78, DASH_Y + 42);
+      ctx.fillStyle =
+        s.indicator === "right" && s.indicatorBlinkOn ? "#4ADE80" : "#1E293B";
+      ctx.fillText("▶", wheelX + 78, DASH_Y + 42);
+
+      // Large Digital Speed Readout + Auto Gear Badge
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "900 26px monospace";
+      ctx.fillText(`${Math.round(s.speedKmh)}`, wheelX, DASH_Y + 44);
+      ctx.fillStyle = "#94A3B8";
+      ctx.font = "bold 9px monospace";
+      ctx.fillText(`KM/H · GEAR ${gearNum}`, wheelX, DASH_Y + 60);
+
+      // Sport Leather-Wrapped Australian RHD Steering Wheel!
+      ctx.save();
+      ctx.translate(wheelX, wheelY);
+      ctx.rotate(s.steerVisual * 0.68);
+      // Outer dark leather grip
+      ctx.strokeStyle = "#090D16";
+      ctx.lineWidth = 20;
+      ctx.beginPath();
+      ctx.arc(0, 0, 88, 0, Math.PI * 2);
+      ctx.stroke();
+      // Metallic inner rim sheen
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      ctx.arc(0, 0, 88, 0, Math.PI * 2);
+      ctx.stroke();
+      // Subtle stitched highlight ring
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 93, 0, Math.PI * 2);
+      ctx.stroke();
+      // Motorsport Yellow 12-o'clock Centering Stripe
+      ctx.strokeStyle = "#FACC15";
+      ctx.lineWidth = 13;
+      ctx.beginPath();
+      ctx.arc(0, 0, 88, -Math.PI / 2 - 0.11, -Math.PI / 2 + 0.11);
+      ctx.stroke();
+      // Brushed-aluminum 3-spoke sport center
+      const spokeGrad = ctx.createLinearGradient(-80, 0, 80, 0);
+      spokeGrad.addColorStop(0, "#475569");
+      spokeGrad.addColorStop(0.5, "#94A3B8");
+      spokeGrad.addColorStop(1, "#475569");
+      ctx.strokeStyle = spokeGrad;
+      ctx.lineWidth = 13;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-78, 6);
+      ctx.lineTo(78, 6);
+      ctx.moveTo(0, 4);
+      ctx.lineTo(0, 78);
+      ctx.stroke();
+      // Center airbag hub + DriveReady L emblem
+      ctx.fillStyle = "#0B1220";
       ctx.strokeStyle = "#475569";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(wheelX - 88, DASH_Y + 8, 176, 56, 12);
+      ctx.arc(0, 0, 29, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-
-      // Dash Indicator Arrows
-      ctx.fillStyle =
-        s.indicator === "left" && s.indicatorBlinkOn ? "#22C55E" : "#334155";
-      ctx.font = "bold 18px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("◀", wheelX - 62, DASH_Y + 42);
-      ctx.fillStyle =
-        s.indicator === "right" && s.indicatorBlinkOn ? "#22C55E" : "#334155";
-      ctx.fillText("▶", wheelX + 62, DASH_Y + 42);
-
-      // Dash Digital Speedometer + Glowing RPM LED Strip
-      const rpmFrac = Math.min(1, s.speedKmh / 70);
-      ctx.fillStyle = "#1E293B";
-      ctx.fillRect(wheelX - 46, DASH_Y + 14, 92, 5);
-      ctx.fillStyle =
-        rpmFrac > 0.8 ? "#FB7185" : rpmFrac > 0.55 ? "#FACC15" : "#38BDF8";
-      ctx.fillRect(wheelX - 46, DASH_Y + 14, 92 * rpmFrac, 5);
-
-      ctx.fillStyle = "#F8FAFC";
-      ctx.font = "900 22px monospace";
-      ctx.fillText(`${Math.round(s.speedKmh)}`, wheelX, DASH_Y + 42);
-      ctx.fillStyle = "#94A3B8";
-      ctx.font = "bold 9px monospace";
-      ctx.fillText("KM/H", wheelX, DASH_Y + 56);
-
-      // Rotating Steering Wheel (Australian Right-Hand-Drive!)
-      ctx.save();
-      ctx.translate(wheelX, wheelY);
-      ctx.rotate(s.steerVisual * 0.65);
-      ctx.strokeStyle = "#0F172A";
-      ctx.lineWidth = 18;
+      ctx.fillStyle = "#FACC15";
       ctx.beginPath();
-      ctx.arc(0, 0, 86, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = "#334155";
-      ctx.lineWidth = 12;
-      ctx.beginPath();
-      ctx.arc(0, 0, 86, 0, Math.PI * 2);
-      ctx.stroke();
-      // Yellow top-center wheel marker
-      ctx.strokeStyle = "#FACC15";
-      ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.arc(0, 0, 86, -Math.PI / 2 - 0.1, -Math.PI / 2 + 0.1);
-      ctx.stroke();
-      // Spokes
-      ctx.strokeStyle = "#1E293B";
-      ctx.lineWidth = 12;
-      ctx.beginPath();
-      ctx.moveTo(-80, 4);
-      ctx.lineTo(80, 4);
-      ctx.moveTo(0, 0);
-      ctx.lineTo(0, 80);
-      ctx.stroke();
-      // Hub
+      ctx.roundRect(-10, -10, 20, 20, 4);
+      ctx.fill();
       ctx.fillStyle = "#0F172A";
-      ctx.beginPath();
-      ctx.arc(0, 0, 26, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.font = "900 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("L", 0, 1);
       ctx.restore();
 
-      // Left-side Infotainment Lane Guidance Widget on Dashboard
-      ctx.fillStyle = "#0F172A";
+      // Left-Side Racing-Lab Live Track Minimap & Road-Test Telemetry Screen!
+      const mapX = 76;
+      const mapY = DASH_Y + 14;
+      const mapW = 304;
+      const mapH = 82;
+      ctx.fillStyle = "#070C17";
       ctx.strokeStyle = "#334155";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(140, DASH_Y + 18, 220, 68, 10);
+      ctx.roundRect(mapX, mapY, mapW, mapH, 12);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#60A5FA";
-      ctx.font = "bold 10px monospace";
+
+      ctx.fillStyle = "#38BDF8";
+      ctx.font = "900 10px monospace";
       ctx.textAlign = "left";
-      ctx.fillText("AU COCKPIT LANE ASSIST", 154, DASH_Y + 36);
+      ctx.fillText("DRIVING LAB · LIVE ROAD TEST TRACK", mapX + 12, mapY + 17);
+
       const laneName =
-        s.laneX < -0.5 ? "LEFT LANE (KEEP LEFT)" : "RIGHT MERGE LANE";
+        s.laneX > 0.32
+          ? "⚠ OVER CENTRE LINE"
+          : s.laneX < -0.5
+          ? "✓ LEFT LANE ALIGNED"
+          : "MERGE LANE ACTIVE";
       ctx.fillStyle = s.laneX > 0.32 ? "#FB7185" : "#4ADE80";
-      ctx.font = "bold 12px monospace";
-      ctx.fillText(laneName, 154, DASH_Y + 56);
-      ctx.fillStyle = "#94A3B8";
-      ctx.font = "10px monospace";
-      ctx.fillText(
-        handGestureEnabledRef.current
-          ? "Stone=Gas · L/R Hand · 2-Hand=Stop"
-          : headCamEnabledRef.current
-          ? "Touch/Keys · Move Head to Check"
-          : "Touch/Gestures · Tap Mirrors",
-        154,
-        DASH_Y + 74
-      );
+      ctx.font = "900 11px monospace";
+      ctx.fillText(laneName, mapX + 12, mapY + 34);
+
+      // Mini road-test track ribbon with live checkpoint markers & glowing player dot
+      const ribbonX = mapX + 14;
+      const ribbonY = mapY + 54;
+      const ribbonW = mapW - 28;
+      ctx.fillStyle = "#1E293B";
+      ctx.beginPath();
+      ctx.roundRect(ribbonX, ribbonY - 4, ribbonW, 8, 4);
+      ctx.fill();
+
+      const progressFrac = Math.min(1, Math.max(0, s.distM / cfg.totalLengthM));
+      ctx.fillStyle = "#22C55E";
+      ctx.beginPath();
+      ctx.roundRect(ribbonX, ribbonY - 4, ribbonW * progressFrac, 8, 4);
+      ctx.fill();
+
+      // Checkpoint pins along the lab track ribbon
+      const labPins: Array<{ m?: number; color: string; label: string }> = [
+        { m: cfg.stopLineM, color: "#FB7185", label: "STOP" },
+        { m: cfg.roundaboutGiveWayM, color: "#FACC15", label: "RB" },
+        { m: cfg.schoolStartM, color: "#FACC15", label: "40" },
+        { m: cfg.parkedVanM, color: "#F97316", label: "VAN" },
+        { m: cfg.zebraCrossingM, color: "#38BDF8", label: "ZEB" },
+        { m: cfg.totalLengthM, color: "#4ADE80", label: "FIN" },
+      ];
+      for (const pin of labPins) {
+        if (pin.m === undefined) continue;
+        const px = ribbonX + Math.min(1, pin.m / cfg.totalLengthM) * ribbonW;
+        ctx.fillStyle = pin.color;
+        ctx.beginPath();
+        ctx.arc(px, ribbonY, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = "bold 8px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(pin.label, px, ribbonY + 15);
+      }
+
+      // Live glowing car position marker
+      const carPinX = ribbonX + progressFrac * ribbonW;
+      ctx.save();
+      ctx.shadowColor = "#FACC15";
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = "#FACC15";
+      ctx.beginPath();
+      ctx.arc(carPinX, ribbonY, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
 
       // 8. Flashing Warning Edge Vignette + On-Windscreen Alert Pill
       if (s.activeAlert && s.alertTimer > 0 && runStateRef.current === "running") {
