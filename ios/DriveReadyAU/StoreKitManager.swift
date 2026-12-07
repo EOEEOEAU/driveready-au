@@ -19,6 +19,7 @@ final class StoreKitManager: ObservableObject {
     @Published var statusMessage: String?
 
     var onVerifiedTransaction: ((Transaction, String) -> Void)?
+    var onStatusUpdate: ((String, Bool) -> Void)?
 
     private var updatesTask: Task<Void, Never>?
 
@@ -66,16 +67,21 @@ final class StoreKitManager: ObservableObject {
                 activeProductIds.insert(transaction.productID)
                 await transaction.finish()
                 onVerifiedTransaction?(transaction, jws)
-                statusMessage = "Apple Pay / App Store payment confirmed! Full access unlocked."
+                statusMessage = "Apple ID / App Store payment confirmed! Full access unlocked."
+                onStatusUpdate?("Apple ID subscription confirmed! Full access unlocked.", true)
             case .userCancelled:
-                statusMessage = "Purchase cancelled."
+                statusMessage = "Apple ID purchase cancelled."
+                onStatusUpdate?("Apple ID purchase cancelled.", false)
             case .pending:
-                statusMessage = "Purchase pending Apple approval (e.g. Ask to Buy)."
+                statusMessage = "Purchase pending Apple ID approval (e.g. Ask to Buy)."
+                onStatusUpdate?("Purchase pending Apple ID approval.", false)
             @unknown default:
                 statusMessage = "Unknown purchase status."
+                onStatusUpdate?("Unknown Apple ID purchase status.", false)
             }
         } catch {
             statusMessage = "Purchase failed: \(error.localizedDescription)"
+            onStatusUpdate?("Apple ID purchase failed: \(error.localizedDescription)", false)
         }
     }
 

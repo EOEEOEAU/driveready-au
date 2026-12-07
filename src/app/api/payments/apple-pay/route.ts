@@ -45,7 +45,7 @@ const APPLE_PAY_PLAN_CATALOG: Record<string, ApplePayPlanCatalogEntry> = {
     appleProductId: "au.driveready.trainer.monthly",
     role: "trainer",
     name: "Solo Instructor Pro",
-    priceAud: 29.0,
+    priceAud: 29.99,
     intervalDays: 30,
     billingCycle: "monthly",
     billingLabel: "per month",
@@ -55,7 +55,7 @@ const APPLE_PAY_PLAN_CATALOG: Record<string, ApplePayPlanCatalogEntry> = {
     appleProductId: "au.driveready.trainer.school.monthly",
     role: "trainer",
     name: "Driving School Team",
-    priceAud: 79.0,
+    priceAud: 79.99,
     intervalDays: 30,
     billingCycle: "monthly",
     billingLabel: "per month",
@@ -324,12 +324,59 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 3. Verify native iOS App Store StoreKit 2 In-App Purchase transaction
+    // 3. Verify native iOS App Store StoreKit 2 In-App Purchase (Apple ID Payment) transaction
     if (body.action === "verify-ios-iap") {
       if (!body.iosTransactionId || !body.iosProductId) {
         return NextResponse.json(
           { ok: false, error: "Missing App Store transactionId or productId." },
           { status: 400 }
+        );
+      }
+
+      // Decode StoreKit 2 JWS signed transaction when present to verify Bundle ID, expiry & revocation
+      let jwsBundleId: string | undefined;
+      let jwsExpiresMs: number | undefined;
+      let jwsRevoked = false;
+      let jwsEnv: "live" | "sandbox" = "sandbox";
+
+      if (body.iosJwsRepresentation) {
+        const jwsParts = body.iosJwsRepresentation.split(".");
+        if (jwsParts.length === 3) {
+          try {
+            const txPayload = JSON.parse(
+              Buffer.from(jwsParts[1], "base64url").toString("utf8")
+            ) as {
+              bundleId?: string;
+              productId?: string;
+              expiresDate?: number;
+              revocationDate?: number;
+              environment?: string;
+            };
+            jwsBundleId = txPayload.bundleId;
+            jwsExpiresMs = txPayload.expiresDate;
+            jwsRevoked = Boolean(txPayload.revocationDate);
+            jwsEnv =
+              txPayload.environment === "Production" ? "live" : "sandbox";
+          } catch {
+            return NextResponse.json(
+              { ok: false, error: "Invalid StoreKit 2 JWS receipt format." },
+              { status: 400 }
+            );
+          }
+        }
+      }
+
+      if (jwsBundleId && jwsBundleId !== "au.driveready.app") {
+        return NextResponse.json(
+          { ok: false, error: "Apple ID receipt does not match au.driveready.app." },
+          { status: 400 }
+        );
+      }
+
+      if (jwsRevoked) {
+        return NextResponse.json(
+          { ok: false, error: "This Apple ID subscription was refunded or revoked." },
+          { status: 403 }
         );
       }
 
@@ -344,13 +391,16 @@ export async function POST(req: NextRequest) {
       }
 
       const now = new Date();
-      const periodEnd = new Date(
-        now.getTime() + matchedPlan.intervalDays * 24 * 60 * 60 * 1000
-      );
+      const periodEnd =
+        jwsExpiresMs && jwsExpiresMs > now.getTime()
+          ? new Date(jwsExpiresMs)
+          : new Date(
+              now.getTime() + matchedPlan.intervalDays * 24 * 60 * 60 * 1000
+            );
 
       const entitlementPayload = {
         transactionId: body.iosTransactionId,
-        sessionId: `IAP-${body.iosTransactionId}`,
+        sessionId: `APPLEID-${body.iosTransactionId}`,
         planId: matchedPlan.planId,
         appleProductId: matchedPlan.appleProductId,
         role: matchedPlan.role,
@@ -359,7 +409,7 @@ export async function POST(req: NextRequest) {
         billingCycle: matchedPlan.billingCycle,
         billingLabel: matchedPlan.billingLabel,
         channel: "apple_app_store_iap" as const,
-        settlementMode: body.iosJwsRepresentation ? ("live" as const) : ("sandbox" as const),
+        settlementMode: jwsEnv,
         status: "active" as const,
         autoRenew: true,
         currentPeriodStart: now.toISOString(),

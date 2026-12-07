@@ -23,6 +23,10 @@ declare global {
       productId: string;
       jwsRepresentation?: string;
     }) => void;
+    __drivereadyIosIapStatusCallback?: (payload: {
+      ok: boolean;
+      message: string;
+    }) => void;
   }
 }
 
@@ -77,6 +81,22 @@ export function triggerIosRestorePurchases(): boolean {
   return true;
 }
 
+export function triggerIosSyncEntitlements(): boolean {
+  if (typeof window === "undefined") return false;
+  const handler = window.webkit?.messageHandlers?.storeKit;
+  if (!handler) return false;
+  handler.postMessage({ action: "sync" });
+  return true;
+}
+
+export function triggerIosNativePaywall(): boolean {
+  if (typeof window === "undefined") return false;
+  const handler = window.webkit?.messageHandlers?.storeKit;
+  if (!handler) return false;
+  handler.postMessage({ action: "purchase" });
+  return true;
+}
+
 export async function runApplePayCheckout(input: {
   planIds: string[];
   customerName: string;
@@ -118,13 +138,13 @@ export async function runApplePayCheckout(input: {
     };
   }
 
-  // 2. If running inside the DriveReady AU iOS App Store shell, hand off to StoreKit 2 IAP
+  // 2. If running inside the DriveReady AU iOS App Store shell, hand off to StoreKit 2 Apple ID payment
   if (env.isIosAppShell && sessionData.plans?.[0]?.appleProductId) {
     triggerIosStoreKitPurchase(sessionData.plans[0].appleProductId);
     return {
       ok: false,
       error:
-        "Apple App Store payment sheet opened on your iPhone/iPad. Complete Face ID / Touch ID to unlock immediately.",
+        "Apple ID payment sheet opened on your device. Confirm with Face ID / Touch ID / Apple ID to unlock immediately.",
       channelUsed: "apple_app_store_iap",
     };
   }

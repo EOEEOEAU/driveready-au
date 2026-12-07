@@ -34,6 +34,10 @@ struct WebContainerView: UIViewRepresentable {
             coordinator?.pushEntitlementToWeb(transaction: tx, jws: jws)
         }
 
+        storeKit.onStatusUpdate = { [weak coordinator = context.coordinator] message, ok in
+            coordinator?.pushIapStatusToWeb(message: message, ok: ok)
+        }
+
         context.coordinator.appleAuth.onAuthenticated = { [weak coordinator = context.coordinator] userId, name, email in
             coordinator?.pushAppleSignInToWeb(userId: userId, name: name, email: email)
         }
@@ -100,6 +104,13 @@ struct WebContainerView: UIViewRepresentable {
             decisionHandler(.allow)
         }
 
+        // Auto-sync any active Apple ID subscription as soon as WKWebView finishes loading a page
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            Task { @MainActor in
+                await storeKit.refreshEntitlements()
+            }
+        }
+
         func userContentController(
             _ userContentController: WKUserContentController,
             didReceive message: WKScriptMessage
@@ -125,6 +136,8 @@ struct WebContainerView: UIViewRepresentable {
                     } else {
                         onOpenPaywall()
                     }
+                case "sync":
+                    await storeKit.refreshEntitlements()
                 case "manageSubscriptions":
                     await storeKit.showManageSubscriptions()
                 case "restore":
@@ -132,6 +145,21 @@ struct WebContainerView: UIViewRepresentable {
                 default:
                     break
                 }
+            }
+        }
+
+        func pushIapStatusToWeb(message: String, ok: Bool) {
+            let escaped = message
+                .replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "'", with: "\\'")
+                .replacingOccurrences(of: "\n", with: " ")
+            let js = """
+            if (window.__drivereadyIosIapStatusCallback) {
+              window.__drivereadyIosIapStatusCallback({ ok: \(ok ? "true" : "false"), message: '\(escaped)' });
+            }
+            """
+            DispatchQueue.main.async { [weak self] in
+                self?.webView?.evaluateJavaScript(js, completionHandler: nil)
             }
         }
 

@@ -17,6 +17,7 @@ import {
   completeNetlifyAuthCallback,
   logoutNetlifyIdentity,
 } from "@/lib/googleAuth";
+import { triggerIosSyncEntitlements } from "@/lib/applePayClient";
 import { Button } from "@/components/ui/Button";
 
 const PUBLIC_PATHS = ["/login", "/pricing", "/guide", "/privacy"];
@@ -162,6 +163,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           // ignore network hiccup
         }
       };
+
+      triggerIosSyncEntitlements();
     }
 
     window.addEventListener("driveready-state-change", onStateChange);

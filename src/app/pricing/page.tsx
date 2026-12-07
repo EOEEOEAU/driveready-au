@@ -29,7 +29,9 @@ import {
   requestRenewalUpdate,
   runApplePayCheckout,
   triggerIosManageSubscriptions,
+  triggerIosNativePaywall,
   triggerIosRestorePurchases,
+  triggerIosSyncEntitlements,
 } from "@/lib/applePayClient";
 import { Button } from "@/components/ui/Button";
 
@@ -99,7 +101,7 @@ const TRAINER_PLANS: Array<
     appleProductId: "au.driveready.trainer.monthly",
     role: "trainer",
     name: "Solo Instructor Pro",
-    priceAud: 29,
+    priceAud: 29.99,
     billingCycle: "per month",
     badge: "MOST POPULAR FOR TRAINERS",
     highlight: true,
@@ -116,7 +118,7 @@ const TRAINER_PLANS: Array<
     appleProductId: "au.driveready.trainer.school.monthly",
     role: "trainer",
     name: "Driving School Team",
-    priceAud: 79,
+    priceAud: 79.99,
     billingCycle: "per month",
     badge: "UP TO 10 INSTRUCTORS",
     desc: "Built for Australian driving schools managing multiple accredited instructors and learners.",
@@ -178,13 +180,25 @@ function PricingContent() {
     }
     const env = detectApplePayEnvironment();
     setIsIosApp(env.isIosAppShell);
+    if (env.isIosAppShell) {
+      triggerIosSyncEntitlements();
+    }
     setMounted(true);
+
+    window.__drivereadyIosIapStatusCallback = (payload) => {
+      setApplePayBusy(false);
+      setPaymentMessage({ ok: payload.ok, text: payload.message });
+      setAppState(driveReadyRepo.getState());
+    };
 
     const onSync = () => {
       setAppState(driveReadyRepo.getState());
     };
     window.addEventListener("driveready-state-change", onSync);
-    return () => window.removeEventListener("driveready-state-change", onSync);
+    return () => {
+      window.removeEventListener("driveready-state-change", onSync);
+      delete window.__drivereadyIosIapStatusCallback;
+    };
   }, [searchParams]);
 
   const cart = appState.subscriptionCart;
@@ -710,7 +724,7 @@ function PricingContent() {
                     className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder:text-slate-500"
                   />
                 </div>
-                {/* Official-Style Apple Pay Button */}
+                {/* Official-Style Apple Pay / Apple ID Button */}
                 <button
                   type="submit"
                   disabled={applePayBusy}
@@ -719,10 +733,23 @@ function PricingContent() {
                   <AppleMark className="h-5 w-5" />
                   <span>
                     {applePayBusy
-                      ? "Confirming Apple Pay Payment..."
+                      ? "Waiting for Apple Confirmation..."
+                      : isIosApp
+                      ? `Subscribe A$${cartTotal.toFixed(2)} with Apple ID`
                       : `Pay A$${cartTotal.toFixed(2)} with Apple Pay`}
                   </span>
                 </button>
+
+                {isIosApp && (
+                  <button
+                    type="button"
+                    onClick={() => triggerIosNativePaywall()}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-bold text-slate-200 hover:border-lplate hover:text-lplate"
+                  >
+                    <Smartphone className="h-3.5 w-3.5" />
+                    Open Native Apple ID Plan Sheet
+                  </button>
+                )}
 
                 <p className="text-[11px] leading-relaxed text-slate-400">
                   Features remain locked until Apple Pay confirms your
