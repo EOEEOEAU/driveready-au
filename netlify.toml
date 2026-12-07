@@ -6,6 +6,11 @@
   NODE_VERSION = "22"
 
 [[headers]]
+  for = "/*"
+  [headers.values]
+    Permissions-Policy = "camera=(self)"
+
+[[headers]]
   for = "/guides/DriveReady-AU-Onboarding-Big5.txt"
   [headers.values]
     Content-Type = "text/plain; charset=big5"

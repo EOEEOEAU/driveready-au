@@ -21,6 +21,7 @@ import { HeadCamOverlay } from "./HeadCamOverlay";
 import { HandGestureOverlay } from "./HandGestureOverlay";
 import { HeadLookZone, HeadPoseReading } from "@/lib/headTracker";
 import { HandGestureCommand, HandGestureReading } from "@/lib/handGestureTracker";
+import { openBestCameraStream } from "@/lib/cameraHelper";
 import { Button } from "@/components/ui/Button";
 import { DrivingSoundEngine } from "@/lib/simAudio";
 
@@ -242,6 +243,8 @@ export function DrivingCanvas({
   const [headCamEnabled, setHeadCamEnabled] = useState(false);
   const headCamEnabledRef = useRef(false);
   const [handGestureEnabled, setHandGestureEnabled] = useState(false);
+  const [gestureCameraStream, setGestureCameraStream] =
+    useState<MediaStream | null>(null);
   const handGestureEnabledRef = useRef(false);
   const [activeGesture, setActiveGesture] =
     useState<HandGestureCommand>("neutral");
@@ -534,25 +537,36 @@ export function DrivingCanvas({
     handGestureEnabledRef.current = handGestureEnabled;
   }, [handGestureEnabled]);
 
+  const enableHandGesturesFromTap = useCallback(async (startRun = false) => {
+    setHeadCamEnabled(false);
+    // Request camera directly inside user tap gesture (required by iOS Safari & strict mobile browsers)
+    const camRes = await openBestCameraStream();
+    setGestureCameraStream(camRes.ok && camRes.stream ? camRes.stream : null);
+    setHandGestureEnabled(true);
+    if (startRun) {
+      resetWorld(true);
+    }
+  }, [resetWorld]);
+
   const handleToggleHandGesture = useCallback(() => {
-    setHandGestureEnabled((prev) => {
-      const next = !prev;
-      if (next) {
-        // Mobile browsers only allow one active front-camera stream at a time
-        setHeadCamEnabled(false);
-      } else {
-        gestureRef.current = {
-          gas: false,
-          brake: false,
-          left: false,
-          right: false,
-          command: "neutral",
-        };
-        setActiveGesture("neutral");
-      }
-      return next;
-    });
-  }, []);
+    if (handGestureEnabledRef.current) {
+      setHandGestureEnabled(false);
+      setGestureCameraStream((prev) => {
+        prev?.getTracks().forEach((t) => t.stop());
+        return null;
+      });
+      gestureRef.current = {
+        gas: false,
+        brake: false,
+        left: false,
+        right: false,
+        command: "neutral",
+      };
+      setActiveGesture("neutral");
+      return;
+    }
+    enableHandGesturesFromTap(false);
+  }, [enableHandGesturesFromTap]);
 
   const handleHandGestureUpdate = useCallback((reading: HandGestureReading) => {
     const cmd = reading.command;
@@ -2942,6 +2956,7 @@ export function DrivingCanvas({
         {/* Real-Time Front-Camera Hand Gesture Driving Sensor */}
         <HandGestureOverlay
           enabled={handGestureEnabled}
+          initialStream={gestureCameraStream}
           onGestureUpdate={handleHandGestureUpdate}
         />
 
@@ -2963,11 +2978,7 @@ export function DrivingCanvas({
               <Button
                 variant="primary"
                 size="md"
-                onClick={() => {
-                  setHeadCamEnabled(false);
-                  setHandGestureEnabled(true);
-                  resetWorld(true);
-                }}
+                onClick={() => enableHandGesturesFromTap(true)}
               >
                 <Hand className="h-4 w-4" />
                 Start with Hand Gestures
