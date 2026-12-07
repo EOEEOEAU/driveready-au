@@ -15,7 +15,7 @@ Use this ready-to-paste submission kit to publish **DriveReady AU** on the **App
 - **Age Rating:** `4+` (No objectionable content)
 - **Copyright:** `© 2026 DriveReady AU`
 - **Support & Marketing URL:** `https://drivereadyau.netlify.app/guide`
-- **Privacy Policy URL:** `https://drivereadyau.netlify.app/guide`
+- **Privacy Policy URL:** `https://drivereadyau.netlify.app/privacy`
 - **Apple Pay Merchant ID:** `merchant.au.driveready.app`
 
 ---
@@ -30,6 +30,7 @@ All graphics are pre-exported in exact Apple PNG dimensions (24-bit RGB, no alph
 | **Apple Touch Icon** | `public/apple-touch-icon.png` | `180 × 180` PNG | iOS Safari / Add to Home Screen |
 | **App Store Hero Banner** | `public/app-store/AppStore-Banner-1920x1080.png` | `1920 × 1080` PNG | App Store Promo Banner / Feature Graphic |
 | **Social / Promo Card** | `public/app-store/AppStore-Promo-1200x630.png` | `1200 × 630` PNG | OpenGraph & Marketing Share Card |
+| **iPhone 6.7" Screenshots (5)** | `ios/AppStoreAssets/screenshots/iphone-6.7/01..05-*.png` | `1290 × 2796` PNG (24-bit RGB) | Required App Store Connect Screenshots |
 
 ---
 
@@ -97,7 +98,17 @@ Create Subscription Group **`driveready_au_pro`** (`DriveReady AU Pro`) with the
 
 ---
 
-## 6. How to Build, Test & Submit to Apple App Store (on macOS with Xcode 16)
+## 6. How to Deploy to Apple App Store (2 Options: From Windows via Cloud Mac OR Local Mac)
+
+### Option A — Deploy from Windows (Zero Mac Required!) via GitHub Actions or Codemagic
+1. **Push this repository to GitHub** (`git push origin main`).
+2. **Create an App Store Connect API Key** in App Store Connect → **Users and Access → Integrations → App Store Connect API** (`App Manager` role). Note your `ASC_KEY_ID`, `ASC_ISSUER_ID`, `APPLE_TEAM_ID`, and `.p8` key content (`ASC_PRIVATE_KEY`).
+3. **Create the App Record** in App Store Connect (`Bundle ID: au.driveready.app`, Name: `DriveReady AU`) and add the 4 Auto-Renewable Subscriptions in group `driveready_au_pro`.
+4. **Trigger Cloud macOS Build & TestFlight Upload:**
+   - **GitHub Actions:** Add those 4 secrets in GitHub Repo Settings → Secrets → Actions, then run **Actions → `iOS App Store Build & TestFlight Upload` → Run workflow**. It compiles with Xcode on `macos-15`, signs automatically, and uploads straight to TestFlight!
+   - **Codemagic:** Connect the GitHub repo at `https://codemagic.io` — `codemagic.yaml` is already configured and uploads straight to TestFlight!
+
+### Option B — Build & Upload on a Mac with Xcode 16
 
 1. **Install XcodeGen (one-time on Mac):**
    ```bash

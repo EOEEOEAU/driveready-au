@@ -86,6 +86,14 @@ struct SubscriptionSheetView: View {
                             Task { await storeKit.showManageSubscriptions() }
                         }
                         .font(.caption.bold())
+
+                        Text("·").foregroundStyle(.secondary)
+
+                        Link(
+                            "Privacy & Terms",
+                            destination: URL(string: "https://drivereadyau.netlify.app/privacy")!
+                        )
+                        .font(.caption.bold())
                     }
                     .padding(.top, 6)
 

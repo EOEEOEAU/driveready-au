@@ -19,7 +19,7 @@ import {
 } from "@/lib/googleAuth";
 import { Button } from "@/components/ui/Button";
 
-const PUBLIC_PATHS = ["/login", "/pricing", "/guide"];
+const PUBLIC_PATHS = ["/login", "/pricing", "/guide", "/privacy"];
 
 function formatCountdown(totalSec: number): string {
   const safe = Math.max(0, totalSec);
@@ -107,6 +107,28 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         router.replace("/login");
       }
     };
+
+    // Bridge receiver for native iOS Sign in with Apple (App Store Guideline 4.8)
+    if (typeof window !== "undefined") {
+      (window as unknown as Record<string, unknown>).__drivereadyIosAppleSignInCallback = (
+        payload: { name?: string; email?: string; userId?: string }
+      ) => {
+        const cleanEmail =
+          payload.email?.trim().toLowerCase() ||
+          `${payload.userId || "apple-user"}@privaterelay.appleid.com`;
+        const cleanName = payload.name?.trim() || "Apple User";
+        const next = driveReadyRepo.loginOrSignUpWithGoogle({
+          name: cleanName,
+          email: cleanEmail,
+        });
+        setAuthUser(next.authUser);
+        setRedeemed(next.redeemedAccess);
+        setActiveSub(next.activeSubscription);
+        if (pathname === "/login") {
+          router.replace(next.authUser?.role === "trainer" ? "/trainer" : "/");
+        }
+      };
+    }
 
     // Bridge receiver for native iOS App Store StoreKit 2 verified transactions
     if (typeof window !== "undefined") {

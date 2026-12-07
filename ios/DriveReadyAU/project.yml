@@ -13,6 +13,7 @@ targets:
         excludes:
           - project.yml
           - Products.storekit
+          - ExportOptions.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: au.driveready.app

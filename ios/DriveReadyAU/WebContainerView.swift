@@ -1,6 +1,8 @@
-import SwiftUI
-import WebKit
+import SafariServices
 import StoreKit
+import SwiftUI
+import UIKit
+import WebKit
 
 struct WebContainerView: UIViewRepresentable {
     let url: URL
@@ -16,16 +18,24 @@ struct WebContainerView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(context.coordinator, name: "storeKit")
+        config.userContentController.add(context.coordinator, name: "appleAuth")
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.isOpaque = false
         webView.backgroundColor = UIColor(red: 11/255, green: 18/255, blue: 32/255, alpha: 1)
         webView.scrollView.backgroundColor = webView.backgroundColor
+        webView.allowsBackForwardNavigationGestures = true
         webView.navigationDelegate = context.coordinator
+        webView.uiDelegate = context.coordinator
 
         context.coordinator.webView = webView
+
         storeKit.onVerifiedTransaction = { [weak coordinator = context.coordinator] tx, jws in
             coordinator?.pushEntitlementToWeb(transaction: tx, jws: jws)
+        }
+
+        context.coordinator.appleAuth.onAuthenticated = { [weak coordinator = context.coordinator] userId, name, email in
+            coordinator?.pushAppleSignInToWeb(userId: userId, name: name, email: email)
         }
 
         webView.load(URLRequest(url: url))
@@ -34,8 +44,9 @@ struct WebContainerView: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         let storeKit: StoreKitManager
+        let appleAuth = AppleSignInManager()
         let onOpenPaywall: () -> Void
         weak var webView: WKWebView?
 
@@ -44,10 +55,62 @@ struct WebContainerView: UIViewRepresentable {
             self.onOpenPaywall = onOpenPaywall
         }
 
+        // Grant on-device camera access cleanly inside WKWebView for Hand Gestures & Head Cam
+        func webView(
+            _ webView: WKWebView,
+            requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+            initiatedByFrame frame: WKFrameInfo,
+            type: WKMediaCaptureType,
+            decisionHandler: @escaping (WKPermissionDecision) -> Void
+        ) {
+            if origin.host.contains("drivereadyau.netlify.app") || origin.host.contains("driveready") {
+                decisionHandler(.grant)
+            } else {
+                decisionHandler(.prompt)
+            }
+        }
+
+        // Open external Apple Subscriptions or Google OAuth outside embedded WebView when required
+        func webView(
+            _ webView: WKWebView,
+            decidePolicyFor navigationAction: WKNavigationAction,
+            decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+        ) {
+            if let targetUrl = navigationAction.request.url,
+               let host = targetUrl.host?.lowercased() {
+                if host.contains("apps.apple.com") {
+                    UIApplication.shared.open(targetUrl)
+                    decisionHandler(.cancel)
+                    return
+                }
+                if host.contains("accounts.google.com") {
+                    if let rootVC = UIApplication.shared.connectedScenes
+                        .compactMap({ $0 as? UIWindowScene })
+                        .flatMap({ $0.windows })
+                        .first(where: { $0.isKeyWindow })?.rootViewController {
+                        let safari = SFSafariViewController(url: targetUrl)
+                        rootVC.present(safari, animated: true)
+                    } else {
+                        UIApplication.shared.open(targetUrl)
+                    }
+                    decisionHandler(.cancel)
+                    return
+                }
+            }
+            decisionHandler(.allow)
+        }
+
         func userContentController(
             _ userContentController: WKUserContentController,
             didReceive message: WKScriptMessage
         ) {
+            if message.name == "appleAuth" {
+                Task { @MainActor in
+                    appleAuth.startSignIn()
+                }
+                return
+            }
+
             guard message.name == "storeKit",
                   let body = message.body as? [String: Any],
                   let action = body["action"] as? String else {
@@ -82,6 +145,24 @@ struct WebContainerView: UIViewRepresentable {
                 transactionId: '\(txId)',
                 productId: '\(productId)',
                 jwsRepresentation: '\(escapedJws)'
+              });
+            }
+            """
+            DispatchQueue.main.async { [weak self] in
+                self?.webView?.evaluateJavaScript(js, completionHandler: nil)
+            }
+        }
+
+        func pushAppleSignInToWeb(userId: String, name: String, email: String) {
+            let safeName = name.replacingOccurrences(of: "'", with: "")
+            let safeEmail = email.replacingOccurrences(of: "'", with: "")
+            let safeId = userId.replacingOccurrences(of: "'", with: "")
+            let js = """
+            if (window.__drivereadyIosAppleSignInCallback) {
+              window.__drivereadyIosAppleSignInCallback({
+                userId: '\(safeId)',
+                name: '\(safeName)',
+                email: '\(safeEmail)'
               });
             }
             """

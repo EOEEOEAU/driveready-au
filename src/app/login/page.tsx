@@ -47,10 +47,30 @@ function LoginContent() {
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleNotice, setGoogleNotice] = useState<string | null>(null);
   const [humanVerified, setHumanVerified] = useState(false);
+  const [isIosApp, setIsIosApp] = useState(false);
 
   useEffect(() => {
     fetchNetlifyIdentityStatus().then((st) => setIdentityStatus(st));
+    if (typeof window !== "undefined") {
+      const wk = (window as unknown as { webkit?: { messageHandlers?: { appleAuth?: unknown } } }).webkit;
+      setIsIosApp(Boolean(wk?.messageHandlers?.appleAuth));
+    }
   }, []);
+
+  const handleAppleSignIn = () => {
+    if (!humanVerified) {
+      setGoogleNotice("Please complete the Human Verification Check first.");
+      return;
+    }
+    const wk = (
+      window as unknown as {
+        webkit?: {
+          messageHandlers?: { appleAuth?: { postMessage: (v: unknown) => void } };
+        };
+      }
+    ).webkit;
+    wk?.messageHandlers?.appleAuth?.postMessage({ action: "signIn" });
+  };
 
   const handleGoogleContinue = async () => {
     if (!humanVerified) {
@@ -97,6 +117,18 @@ function LoginContent() {
         <HumanVerification onVerified={setHumanVerified} />
 
         <div className="space-y-2">
+          {isIosApp && (
+            <button
+              type="button"
+              disabled={!humanVerified}
+              onClick={handleAppleSignIn}
+              className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-white/20 bg-black px-5 py-3.5 text-sm font-black text-white shadow-md transition-all hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span></span>
+              <span>Sign in with Apple</span>
+            </button>
+          )}
+
           <button
             type="button"
             disabled={googleBusy || !humanVerified}
@@ -146,6 +178,12 @@ function LoginContent() {
         >
           <Crown className="h-3.5 w-3.5" />
           Subscription Cart &amp; Redeem Code →
+        </Link>
+        <Link
+          href="/privacy"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-white hover:underline"
+        >
+          Privacy &amp; Terms
         </Link>
       </div>
     </div>

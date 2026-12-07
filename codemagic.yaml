@@ -1,0 +1,36 @@
+# Codemagic Cloud macOS Build & Upload to Apple App Store Connect / TestFlight
+# Connect your GitHub repo on https://codemagic.io -> Add App Store Connect API Key -> Start Build!
+workflows:
+  ios-appstore-release:
+    name: DriveReady AU iOS App Store Release
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: driveready_asc_key
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: au.driveready.app
+      xcode: latest
+    scripts:
+      - name: Generate Xcode project with XcodeGen
+        script: |
+          brew install xcodegen
+          cd ios/DriveReadyAU
+          xcodegen generate
+      - name: Apply App Store signing profiles
+        script: |
+          xcode-project use-profiles --project ios/DriveReadyAU/DriveReadyAU.xcodeproj
+      - name: Build & export App Store IPA
+        script: |
+          xcode-project build-ipa \
+            --project ios/DriveReadyAU/DriveReadyAU.xcodeproj \
+            --scheme DriveReadyAU
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
