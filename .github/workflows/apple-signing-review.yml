@@ -1,6 +1,11 @@
 name: Review Apple signing certificates
 on:
   workflow_dispatch:
+    inputs:
+      remove_ezfitai_ezpdf:
+        description: "Revoke the two reviewed EzfitAI and EzPDF distribution certificates"
+        type: boolean
+        default: false
 jobs:
   review:
     runs-on: ubuntu-latest
@@ -12,4 +17,5 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          REMOVE_EZFITAI_EZPDF: ${{ inputs.remove_ezfitai_ezpdf }}
         run: python scripts/review_apple_signing.py
