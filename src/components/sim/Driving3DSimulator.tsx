@@ -25,7 +25,8 @@ import { openBestCameraStream } from "@/lib/cameraHelper";
 import { DrivingSoundEngine } from "@/lib/simAudio";
 import { Button } from "@/components/ui/Button";
 
-export type CameraMode = "chase" | "cockpit" | "top";
+export type CameraMode = "cockpit" | "chase" | "top";
+export type GameLevel = "beginner" | "advanced";
 
 interface Driving3DSimulatorProps {
   scenarioId: RoadScenarioId;
@@ -497,6 +498,9 @@ export function Driving3DSimulator({
   const [cameraMode, setCameraMode] = useState<CameraMode>("cockpit");
   const cameraModeRef = useRef<CameraMode>("cockpit");
 
+  const [gameLevel, setGameLevel] = useState<GameLevel>("beginner");
+  const gameLevelRef = useRef<GameLevel>("beginner");
+
   const [gear, setGear] = useState<"D" | "R">("D");
   const gearRef = useRef<"D" | "R">("D");
 
@@ -651,6 +655,10 @@ export function Driving3DSimulator({
   useEffect(() => {
     cameraModeRef.current = cameraMode;
   }, [cameraMode]);
+
+  useEffect(() => {
+    gameLevelRef.current = gameLevel;
+  }, [gameLevel]);
 
   useEffect(() => {
     handGestureEnabledRef.current = handGestureEnabled;
@@ -1291,31 +1299,52 @@ export function Driving3DSimulator({
       z: number;
       laneOffset: number;
       speedMs: number; // + = -Z forward, - = +Z oncoming
+      advancedOnly?: boolean;
+      isRearFollower?: boolean;
     }
     const trafficCars: TrafficActor[] = [];
     if (isParkingScenario) {
       const lotCar = build3DCar(0x0ea5e9);
       scene.add(lotCar.group);
-      trafficCars.push({ car: lotCar, z: -60, laneOffset: 4.1, speedMs: -6.5 });
+      trafficCars.push({
+        car: lotCar,
+        z: -60,
+        laneOffset: 4.1,
+        speedMs: -6.5,
+        advancedOnly: true,
+      });
     } else {
       const oncomingSpecs: Array<{ z: number; color: number; speedMs: number }> = [
-        { z: -55, color: 0x3b82f6, speedMs: -11.5 },
-        { z: -145, color: 0xec4899, speedMs: -12.5 },
-        { z: -245, color: 0x10b981, speedMs: -11.0 },
+        { z: -65, color: 0x3b82f6, speedMs: -11.5 },
+        { z: -155, color: 0xec4899, speedMs: -12.5 },
+        { z: -255, color: 0x10b981, speedMs: -11.0 },
       ];
       for (const spec of oncomingSpecs) {
         const tc = build3DCar(spec.color);
         scene.add(tc.group);
         trafficCars.push({ car: tc, z: spec.z, laneOffset: 2.0, speedMs: spec.speedMs });
       }
-      // Lead car ahead + Trailing car visible in Rear-View Mirror!
+      // Lead car ahead + Trailing car visible in Rear-View Mirror (Advanced Exam)
       const leadCar = build3DCar(0xf43f5e);
       scene.add(leadCar.group);
-      trafficCars.push({ car: leadCar, z: -38, laneOffset: -1.8, speedMs: 9.2 });
+      trafficCars.push({
+        car: leadCar,
+        z: -48,
+        laneOffset: -1.8,
+        speedMs: 9.2,
+        advancedOnly: true,
+      });
 
       const rearCar = build3DCar(0x8b5cf6);
       scene.add(rearCar.group);
-      trafficCars.push({ car: rearCar, z: 16, laneOffset: -1.8, speedMs: 8.8 });
+      trafficCars.push({
+        car: rearCar,
+        z: 22,
+        laneOffset: -1.8,
+        speedMs: 8.8,
+        advancedOnly: true,
+        isRearFollower: true,
+      });
     }
 
     let rafId = 0;
@@ -1346,8 +1375,9 @@ export function Driving3DSimulator({
       const assessor = assessorRef.current;
 
       if (runStateRef.current === "running") {
+        const isBeginner = gameLevelRef.current === "beginner";
         s.elapsedSec += dt;
-        const limitSec = isParkingScenario ? 110 : 95;
+        const limitSec = isBeginner ? 200 : isParkingScenario ? 110 : 95;
         const timeLeftSec = Math.max(0, limitSec - s.elapsedSec);
 
         if (timeLeftSec <= 0) {
@@ -1461,15 +1491,25 @@ export function Driving3DSimulator({
         }
 
         // Update Active 3D AI Traffic + Collision Check
+        const isBeginnerLevel = gameLevelRef.current === "beginner";
         for (const tc of trafficCars) {
+          if (tc.advancedOnly && isBeginnerLevel) {
+            tc.car.group.visible = false;
+            continue;
+          }
+          tc.car.group.visible = true;
           tc.z -= tc.speedMs * dt;
           if (isParkingScenario) {
             if (tc.z > 16) tc.z = -70;
           } else {
             if (tc.speedMs < 0 && tc.z > s.z + 35) {
               tc.z = s.z - 165 - Math.random() * 45;
+            } else if (tc.isRearFollower) {
+              // Keep safe following gap behind player so it NEVER rear-ends at spawn or stops!
+              if (tc.z < s.z + 15) tc.z = s.z + 15;
+              if (tc.z > s.z + 36) tc.z = s.z + 20;
             } else if (tc.speedMs > 0) {
-              if (tc.z < s.z - 140) tc.z = s.z + 24;
+              if (tc.z < s.z - 140) tc.z = s.z - 45;
               if (tc.z > s.z + 38) tc.z = s.z - 55;
             }
           }
@@ -1486,10 +1526,28 @@ export function Driving3DSimulator({
           for (const wMesh of tc.car.wheels) {
             wMesh.rotation.x -= Math.abs(tc.speedMs) * dt * 2.5;
           }
-          if (Math.abs(s.x - cx) < 1.72 && Math.abs(s.z - tc.z) < 3.85) {
-            assessor.recordCollision("traffic vehicle", s.elapsedSec);
-            finishRun("failed");
-            break;
+          if (
+            s.elapsedSec > 2.5 &&
+            Math.abs(s.x - cx) < 1.72 &&
+            Math.abs(s.z - tc.z) < 3.85
+          ) {
+            if (isBeginnerLevel) {
+              s.speedMs = 0;
+              s.z += 2.2;
+              if (s.elapsedSec - s.lastAlertSec > 2.0) {
+                s.lastAlertSec = s.elapsedSec;
+                s.activeAlert = {
+                  severity: "warning",
+                  title: "PRACTICE BUMP",
+                  detail: "Watch the traffic lane! Keep left and carry on.",
+                };
+                s.alertTimer = 1.8;
+              }
+            } else {
+              assessor.recordCollision("traffic vehicle", s.elapsedSec);
+              finishRun("failed");
+              break;
+            }
           }
         }
 
@@ -1509,8 +1567,31 @@ export function Driving3DSimulator({
           if (clearance < nearestObstacleM) nearestObstacleM = clearance;
 
           if (dx < ob.hw + 0.82 && dz < ob.hl + 1.85) {
-            assessor.recordCollision(ob.label, s.elapsedSec);
-            finishRun("failed");
+            if (isBeginnerLevel) {
+              // Gentle bounce-back in Beginner Practice mode so user can keep practicing!
+              s.speedMs = -Math.sign(s.speedMs || 1) * 1.6;
+              s.z += (s.z >= ob.z ? 1 : -1) * 0.45;
+              if (s.elapsedSec - s.lastAlertSec > 1.8) {
+                s.lastAlertSec = s.elapsedSec;
+                assessor.recordMinorFault(
+                  "Path",
+                  5,
+                  `Practice bump on ${ob.label} — steer clear!`,
+                  s.elapsedSec,
+                  `bump_${ob.label}`,
+                  2.5
+                );
+                s.activeAlert = {
+                  severity: "warning",
+                  title: "GENTLE BUMP (PRACTICE)",
+                  detail: `Touched ${ob.label}! Steer away and keep practicing.`,
+                };
+                s.alertTimer = 1.8;
+              }
+            } else {
+              assessor.recordCollision(ob.label, s.elapsedSec);
+              finishRun("failed");
+            }
             break;
           }
         }
@@ -1546,15 +1627,18 @@ export function Driving3DSimulator({
             );
           }
           const angDeg = Math.round((angErr * 180) / Math.PI);
-          const insideBay = dist < 1.35 && angDeg <= 22;
+          const reqDist = isBeginnerLevel ? 1.9 : 1.35;
+          const reqAng = isBeginnerLevel ? 28 : 22;
+          const reqHold = isBeginnerLevel ? 0.8 : 1.2;
+          const insideBay = dist < reqDist && angDeg <= reqAng;
 
-          if (insideBay && speedKmh < 1.5) {
+          if (insideBay && speedKmh < 1.8) {
             s.parkingHoldSec += dt;
-            statusHint = `HOLD STILL inside bay: ${s.parkingHoldSec.toFixed(1)}s / 1.2s`;
-            if (s.parkingHoldSec >= 1.2) {
+            statusHint = `HOLD STILL inside bay: ${s.parkingHoldSec.toFixed(1)}s / ${reqHold}s`;
+            if (s.parkingHoldSec >= reqHold) {
               assessor.recordGoodObservation(
                 "Vehicle Management",
-                "Parked cleanly inside 3D bay without hitting cones!",
+                "Parked cleanly inside 3D bay!",
                 s.elapsedSec
               );
               finishRun("passed");
@@ -1629,8 +1713,18 @@ export function Driving3DSimulator({
               soundRef.current.playSuccessChime();
             }
           } else if (!s.stopCompleted && s.z < stopZ - 2.5) {
-            assessor.recordRollingStop(s.elapsedSec);
-            s.stopCompleted = true;
+            if (isBeginnerLevel) {
+              s.stopCompleted = true;
+              assessor.recordMinorFault(
+                "Responsiveness",
+                5,
+                "Practice tip: hold 0 km/h at STOP sign in Advanced mode.",
+                s.elapsedSec
+              );
+            } else {
+              assessor.recordRollingStop(s.elapsedSec);
+              s.stopCompleted = true;
+            }
           }
 
           // CP2: 40 km/h School Zone
@@ -1638,9 +1732,11 @@ export function Driving3DSimulator({
             speedLimit = 40;
             if (speedKmh > 43 && s.elapsedSec - s.lastAlertSec > 2.0) {
               s.lastAlertSec = s.elapsedSec;
-              assessor.checkSpeed(speedKmh, 40, s.elapsedSec);
+              if (!isBeginnerLevel) {
+                assessor.checkSpeed(speedKmh, 40, s.elapsedSec);
+              }
               s.activeAlert = {
-                severity: "danger",
+                severity: isBeginnerLevel ? "warning" : "danger",
                 title: "SCHOOL ZONE 40 KM/H",
                 detail: "Slow down to 40 km/h or below!",
               };
@@ -1655,12 +1751,22 @@ export function Driving3DSimulator({
             Math.abs(s.x - pedMesh.position.x) < 2.2 &&
             speedKmh > 3
           ) {
-            assessor.triggerInstantFail(
-              "Responsiveness",
-              "Failed to yield to pedestrian on Zebra Crossing!",
-              s.elapsedSec
-            );
-            finishRun("failed");
+            if (isBeginnerLevel) {
+              s.speedMs = 0;
+              s.activeAlert = {
+                severity: "warning",
+                title: "ZEBRA CROSSING",
+                detail: "Slow down and wait for pedestrian to cross!",
+              };
+              s.alertTimer = 1.5;
+            } else {
+              assessor.triggerInstantFail(
+                "Responsiveness",
+                "Failed to yield to pedestrian on Zebra Crossing!",
+                s.elapsedSec
+              );
+              finishRun("failed");
+            }
           }
 
           // Finish Gate
@@ -1847,7 +1953,7 @@ export function Driving3DSimulator({
       <div className="relative h-[340px] w-full overflow-hidden rounded-2xl border-2 border-slate-700 bg-slate-950 shadow-2xl sm:h-[460px]">
         <div ref={mountRef} className="h-full w-full touch-none select-none" />
 
-        {/* Top-Left Camera View Pill */}
+        {/* Top-Left Camera View & Level Pill */}
         <div className="absolute left-2.5 top-2.5 z-10 flex items-center gap-1.5">
           <button
             type="button"
@@ -1856,14 +1962,29 @@ export function Driving3DSimulator({
                 prev === "chase" ? "cockpit" : prev === "cockpit" ? "top" : "chase"
               )
             }
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950/90 px-2.5 py-1.5 text-[11px] font-black text-white backdrop-blur hover:border-lplate"
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-950/90 px-2 py-1.5 text-[10px] font-black text-white backdrop-blur hover:border-lplate sm:px-2.5 sm:text-[11px]"
           >
             <Camera className="h-3.5 w-3.5 text-lplate" />
             {cameraMode === "chase"
-              ? "3D Chase"
+              ? "Chase"
               : cameraMode === "cockpit"
-              ? "3D Cockpit"
-              : "Top-Down"}
+              ? "Cockpit"
+              : "Top"}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setGameLevel((prev) =>
+                prev === "beginner" ? "advanced" : "beginner"
+              )
+            }
+            className={`rounded-xl border px-2 py-1.5 text-[10px] font-black backdrop-blur sm:text-[11px] ${
+              gameLevel === "beginner"
+                ? "border-emerald-400/70 bg-emerald-950/85 text-emerald-300"
+                : "border-rose-400/70 bg-rose-950/85 text-rose-300"
+            }`}
+          >
+            {gameLevel === "beginner" ? "Beginner" : "Advanced"}
           </button>
         </div>
 
@@ -1964,7 +2085,39 @@ export function Driving3DSimulator({
             <p className="mt-1.5 max-w-md text-[11px] leading-relaxed text-slate-300 sm:text-xs">
               {scenarioMeta.description}
             </p>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+
+            {/* Game Level Selector: Beginner (Practice) vs Advanced (PDA Exam) */}
+            <div className="mt-3 inline-flex rounded-xl border border-slate-700 bg-slate-900/90 p-1">
+              <button
+                type="button"
+                onClick={() => setGameLevel("beginner")}
+                className={`rounded-lg px-3 py-1.5 text-xs font-black transition-all ${
+                  gameLevel === "beginner"
+                    ? "bg-emerald-500 text-slate-950 shadow"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                Beginner · Practice
+              </button>
+              <button
+                type="button"
+                onClick={() => setGameLevel("advanced")}
+                className={`rounded-lg px-3 py-1.5 text-xs font-black transition-all ${
+                  gameLevel === "advanced"
+                    ? "bg-pplate text-white shadow"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                Advanced · Exam
+              </button>
+            </div>
+            <p className="mt-1.5 text-[10px] text-slate-400">
+              {gameLevel === "beginner"
+                ? "Easy practice: No instant fails on bumps, calm traffic, wider bay target."
+                : "Full PDA Exam: Active traffic in both lanes, strict rules & precision parking."}
+            </p>
+
+            <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2.5">
               <Button
                 variant="primary"
                 size="md"
