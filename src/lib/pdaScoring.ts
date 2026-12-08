@@ -14,6 +14,8 @@ export type HptScenarioId = "hpt-suburban" | "hpt-dusk";
 
 export type RoadScenarioId =
   | "pda-full-mock"
+  | "reverse-parking"
+  | "parallel-parking"
   | "suburban-stop"
   | "roundabout"
   | "school-merge";
@@ -90,6 +92,38 @@ export const SIM_SCENARIOS: SimScenarioMeta[] = [
       "CP2: Slow to <= 40 km/h BEFORE crossing the School Zone sign",
       "CP3: Mirror (M) -> Right Indicator (E) -> Head Check (Space) -> Merge around van",
       "CP4: Stop for Zebra Crossing pedestrian, then Signal Left (Q) into Finish Bay",
+    ],
+  },
+  {
+    id: "reverse-parking",
+    title: "3D Reverse Bay Parking (倒車入庫)",
+    shortTitle: "Reverse Parking",
+    badge: "PARKING LAB 1",
+    difficulty: "Core PDA",
+    speedLimitLabel: "15 km/h",
+    description:
+      "Pull past the glowing green 3D parking bay, switch to Reverse Gear (R), and steer smoothly back into the bay between the safety cones without hitting any cone!",
+    checklist: [
+      "Drive past the target bay on your left, then come to a smooth stop",
+      "Switch Gear to Reverse (R) and steer cleanly into the green 3D bay",
+      "Keep clear of all orange safety cones & barriers",
+      "Hold 0 km/h inside the bay for 1.2s to pass!",
+    ],
+  },
+  {
+    id: "parallel-parking",
+    title: "3D Parallel Kerbside Parking (側方位停車)",
+    shortTitle: "Parallel Parking",
+    badge: "PARKING LAB 2",
+    difficulty: "Intermediate",
+    speedLimitLabel: "15 km/h",
+    description:
+      "Pull alongside the front parked car, switch to Reverse Gear (R), and swing cleanly into the kerbside parallel bay between the two parked vehicles.",
+    checklist: [
+      "Pull forward alongside the front parked car in your left lane",
+      "Switch Gear to Reverse (R) and angle smoothly toward the kerb",
+      "Straighten the wheel inside the bay without touching either parked car",
+      "Hold 0 km/h inside the bay for 1.2s to pass!",
     ],
   },
   {

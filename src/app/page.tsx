@@ -120,13 +120,13 @@ export default function DashboardPage() {
     },
     {
       num: 3,
-      title: "Step 3 · 2D Cockpit Driving Sim & Hazard Test",
+      title: "Step 3 · 3D Driving, Parking Lab & Hazard Test",
       subtitle:
-        "Drive behind the windscreen with curving turns, realistic engine audio, Head Cam checks & HPT.",
+        "Practise 3D Road Practicals, Reverse Bay & Parallel Parking with 3D Chase/Cockpit views & Hand Gestures.",
       unlocked: step3Unlocked,
       done: step3Done,
       requirement: "Answer 10+ theory questions in Step 2 to unlock",
-      cta: "Drive 2D Simulator",
+      cta: "Drive 3D Simulator",
       href: "/simulator",
       icon: CarFront,
     },

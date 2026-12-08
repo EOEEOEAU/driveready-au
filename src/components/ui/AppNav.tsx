@@ -34,7 +34,7 @@ const STUDENT_NAV = [
   },
   {
     href: "/simulator",
-    label: "2D Sim",
+    label: "3D Sim",
     icon: CarFront,
     match: (p: string) => p.startsWith("/simulator"),
   },
@@ -61,7 +61,7 @@ const TRAINER_NAV = [
   },
   {
     href: "/simulator",
-    label: "2D Sim",
+    label: "3D Sim",
     icon: CarFront,
     match: (p: string) => p.startsWith("/simulator"),
   },

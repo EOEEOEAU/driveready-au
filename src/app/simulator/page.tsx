@@ -22,7 +22,7 @@ import {
   driveReadyRepo,
   LocalDriveReadyState,
 } from "@/lib/storage";
-import { DrivingCanvas } from "@/components/sim/DrivingCanvas";
+import { Driving3DSimulator } from "@/components/sim/Driving3DSimulator";
 import { HazardCanvas } from "@/components/sim/HazardCanvas";
 
 function SimulatorContent() {
@@ -98,10 +98,10 @@ function SimulatorContent() {
           </Link>
           <div>
             <h1 className="text-lg font-black tracking-tight text-white">
-              Driving Simulator
+              3D Driving &amp; Parking Simulator
             </h1>
             <p className="text-xs text-slate-400">
-              {appState.selectedState} · Hand Gestures, Touch Pedals &amp; Head Cam
+              {appState.selectedState} · 3D Road Practical, Reverse &amp; Parallel Parking + Hand Gestures
             </p>
           </div>
         </div>
@@ -117,7 +117,7 @@ function SimulatorContent() {
             }`}
           >
             <CarFront className="h-4 w-4" />
-            Practical Road
+            3D Road &amp; Parking
           </button>
           <button
             onClick={() => setActiveTab("hpt")}
@@ -188,9 +188,9 @@ function SimulatorContent() {
         </div>
       )}
 
-      {/* Main Windscreen Driving / Hazard Canvas */}
+      {/* Main 3D Driving & Parking / Hazard Viewport */}
       {activeTab === "road-mock" ? (
-        <DrivingCanvas
+        <Driving3DSimulator
           scenarioId={roadScenarioId}
           onRunComplete={handleRunComplete}
           onNextScenario={handleNextRoadScenario}
