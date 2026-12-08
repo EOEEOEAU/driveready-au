@@ -163,7 +163,7 @@ struct WebContainerView: UIViewRepresentable {
             }
         }
 
-        func pushEntitlementToWeb(transaction: Transaction, jws: String) {
+        func pushEntitlementToWeb(transaction: StoreKit.Transaction, jws: String) {
             let txId = String(transaction.id)
             let productId = transaction.productID
             let escapedJws = jws.replacingOccurrences(of: "'", with: "")
