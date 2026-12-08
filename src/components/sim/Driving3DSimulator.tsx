@@ -173,6 +173,7 @@ function build3DCar(
   leftSignal: THREE.Mesh;
   rightSignal: THREE.Mesh;
   steeringWheel: THREE.Group;
+  cockpitHideMeshes: THREE.Object3D[];
 } {
   const group = new THREE.Group();
   const bodyGroup = new THREE.Group();
@@ -219,6 +220,7 @@ function build3DCar(
 
   // Cabin + Windshield + Side Mirrors + Spoiler
   const steeringWheel = new THREE.Group();
+  const cockpitHideMeshes: THREE.Object3D[] = [];
   if (!opts?.isVan) {
     const cabin = new THREE.Mesh(
       new THREE.BoxGeometry(w * 0.82, 0.54, l * 0.5),
@@ -227,6 +229,7 @@ function build3DCar(
     cabin.position.set(0, h + 0.58, 0.16);
     cabin.castShadow = true;
     bodyGroup.add(cabin);
+    cockpitHideMeshes.push(cabin);
 
     const glass = new THREE.Mesh(
       new THREE.BoxGeometry(w * 0.85, 0.42, l * 0.46),
@@ -234,6 +237,7 @@ function build3DCar(
     );
     glass.position.set(0, h + 0.58, 0.16);
     bodyGroup.add(glass);
+    cockpitHideMeshes.push(glass);
 
     // Front & rear sloped windshields
     const frontWin = new THREE.Mesh(
@@ -243,6 +247,7 @@ function build3DCar(
     frontWin.position.set(0, h + 0.55, -l * 0.19);
     frontWin.rotation.x = 0.42;
     bodyGroup.add(frontWin);
+    cockpitHideMeshes.push(frontWin);
 
     // Roof spoiler
     const spoiler = new THREE.Mesh(
@@ -251,6 +256,7 @@ function build3DCar(
     );
     spoiler.position.set(0, h + 0.87, l * 0.34);
     bodyGroup.add(spoiler);
+    cockpitHideMeshes.push(spoiler);
 
     // Side mirrors
     for (const sx of [-w * 0.52, w * 0.52]) {
@@ -394,6 +400,7 @@ function build3DCar(
     leftSignal,
     rightSignal,
     steeringWheel,
+    cockpitHideMeshes,
   };
 }
 
@@ -487,8 +494,8 @@ export function Driving3DSimulator({
   >("ready");
   const runStateRef = useRef<"ready" | "running" | "passed" | "failed">("ready");
 
-  const [cameraMode, setCameraMode] = useState<CameraMode>("chase");
-  const cameraModeRef = useRef<CameraMode>("chase");
+  const [cameraMode, setCameraMode] = useState<CameraMode>("cockpit");
+  const cameraModeRef = useRef<CameraMode>("cockpit");
 
   const [gear, setGear] = useState<"D" | "R">("D");
   const gearRef = useRef<"D" | "R">("D");
@@ -764,6 +771,7 @@ export function Driving3DSimulator({
     const height = container.clientHeight || 480;
 
     const camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 320);
+    const rearCamera = new THREE.PerspectiveCamera(62, 2.8, 0.2, 180);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.setSize(width, height);
@@ -1275,6 +1283,39 @@ export function Driving3DSimulator({
       scene.add(pL, pR, banner);
     }
 
+    // Active 3D AI Traffic (Oncoming + Same-Lane Lead & Rear-Mirror Trailing Cars)
+    interface TrafficActor {
+      car: ReturnType<typeof build3DCar>;
+      z: number;
+      laneOffset: number;
+      speedMs: number; // + = -Z forward, - = +Z oncoming
+    }
+    const trafficCars: TrafficActor[] = [];
+    if (isParkingScenario) {
+      const lotCar = build3DCar(0x0ea5e9);
+      scene.add(lotCar.group);
+      trafficCars.push({ car: lotCar, z: -60, laneOffset: 4.1, speedMs: -6.5 });
+    } else {
+      const oncomingSpecs: Array<{ z: number; color: number; speedMs: number }> = [
+        { z: -55, color: 0x3b82f6, speedMs: -11.5 },
+        { z: -145, color: 0xec4899, speedMs: -12.5 },
+        { z: -245, color: 0x10b981, speedMs: -11.0 },
+      ];
+      for (const spec of oncomingSpecs) {
+        const tc = build3DCar(spec.color);
+        scene.add(tc.group);
+        trafficCars.push({ car: tc, z: spec.z, laneOffset: 2.0, speedMs: spec.speedMs });
+      }
+      // Lead car ahead + Trailing car visible in Rear-View Mirror!
+      const leadCar = build3DCar(0xf43f5e);
+      scene.add(leadCar.group);
+      trafficCars.push({ car: leadCar, z: -38, laneOffset: -1.8, speedMs: 9.2 });
+
+      const rearCar = build3DCar(0x8b5cf6);
+      scene.add(rearCar.group);
+      trafficCars.push({ car: rearCar, z: 16, laneOffset: -1.8, speedMs: 8.8 });
+    }
+
     let rafId = 0;
     let lastTime = performance.now();
 
@@ -1415,6 +1456,39 @@ export function Driving3DSimulator({
         for (let ci = 0; ci < clouds.length; ci++) {
           clouds[ci].position.x += dt * (0.4 + (ci % 3) * 0.15);
           if (clouds[ci].position.x > 110) clouds[ci].position.x = -110;
+        }
+
+        // Update Active 3D AI Traffic + Collision Check
+        for (const tc of trafficCars) {
+          tc.z -= tc.speedMs * dt;
+          if (isParkingScenario) {
+            if (tc.z > 16) tc.z = -70;
+          } else {
+            if (tc.speedMs < 0 && tc.z > s.z + 35) {
+              tc.z = s.z - 165 - Math.random() * 45;
+            } else if (tc.speedMs > 0) {
+              if (tc.z < s.z - 140) tc.z = s.z + 24;
+              if (tc.z > s.z + 38) tc.z = s.z - 55;
+            }
+          }
+          const cx = roadCenterXAtZ(tc.z, isParkingScenario) + tc.laneOffset;
+          const cxNext =
+            roadCenterXAtZ(tc.z - Math.sign(tc.speedMs) * 2, isParkingScenario) +
+            tc.laneOffset;
+          const roadYaw = Math.atan2(
+            cx - cxNext,
+            Math.sign(tc.speedMs) * 2
+          );
+          tc.car.group.position.set(cx, 0, tc.z);
+          tc.car.group.rotation.y = tc.speedMs >= 0 ? roadYaw : roadYaw + Math.PI;
+          for (const wMesh of tc.car.wheels) {
+            wMesh.rotation.x -= Math.abs(tc.speedMs) * dt * 2.5;
+          }
+          if (Math.abs(s.x - cx) < 1.72 && Math.abs(s.z - tc.z) < 3.85) {
+            assessor.recordCollision("traffic vehicle", s.elapsedSec);
+            finishRun("failed");
+            break;
+          }
         }
 
         // Move Sun shadow frustum with car
@@ -1617,8 +1691,11 @@ export function Driving3DSimulator({
         }
       }
 
-      // Smooth 3D Camera Tracking (Chase / Cockpit / Top-Down Parking View!)
+      // Smooth 3D Camera Tracking (First-Person Cockpit / Chase / Top-Down)
       const camMode = cameraModeRef.current;
+      for (const m of playerCar.cockpitHideMeshes) {
+        m.visible = camMode !== "cockpit";
+      }
       if (camMode === "chase") {
         const camDist = isParkingScenario ? 7.8 : 7.2;
         const camHeight = isParkingScenario ? 3.8 : 3.1;
@@ -1629,22 +1706,51 @@ export function Driving3DSimulator({
         const lookZ = s.z - Math.cos(s.heading) * 6;
         camera.lookAt(lookX, 1.0, lookZ);
       } else if (camMode === "cockpit") {
-        // Australian RHD driver seat position (right side of cabin!)
+        // Australian RHD driver seat position looking over the hood
         const rightOffset = 0.42;
-        const camX = s.x + Math.cos(s.heading) * rightOffset;
-        const camZ = s.z - Math.sin(s.heading) * rightOffset;
-        camera.position.set(camX, 1.24, camZ);
-        const lookDir = gearRef.current === "R" ? -1 : 1;
-        const lookX = s.x - Math.sin(s.heading) * 14 * lookDir;
-        const lookZ = s.z - Math.cos(s.heading) * 14 * lookDir;
-        camera.lookAt(lookX, 1.15, lookZ);
+        const camX = s.x + Math.cos(s.heading) * rightOffset + Math.sin(s.heading) * 0.05;
+        const camZ = s.z - Math.sin(s.heading) * rightOffset + Math.cos(s.heading) * 0.05;
+        camera.position.set(camX, 1.28, camZ);
+        const lookX = s.x - Math.sin(s.heading) * 18;
+        const lookZ = s.z - Math.cos(s.heading) * 18;
+        camera.lookAt(lookX, 1.12, lookZ);
       } else {
         // Top-Down Parking Bird's-Eye View
         camera.position.lerp(new THREE.Vector3(s.x, 19, s.z + 2), 0.14);
         camera.lookAt(s.x, 0, s.z);
       }
 
+      const viewW = renderer.domElement.clientWidth || width;
+      const viewH = renderer.domElement.clientHeight || height;
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, viewW, viewH);
       renderer.render(scene, camera);
+
+      // Live Rear-View Mirror Render (Top-Center in Cockpit or when Reversing)
+      const showMirror =
+        camMode === "cockpit" || s.speedMs < -0.15 || gearRef.current === "R";
+      if (showMirror) {
+        const mw = viewW >= 640 ? 220 : 138;
+        const mh = viewW >= 640 ? 74 : 48;
+        const mx = Math.round((viewW - mw) / 2);
+        const my = viewH - mh - 10;
+        const rearX = s.x + Math.sin(s.heading) * 1.1;
+        const rearZ = s.z + Math.cos(s.heading) * 1.1;
+        rearCamera.position.set(rearX, 1.45, rearZ);
+        rearCamera.lookAt(
+          s.x + Math.sin(s.heading) * 24,
+          1.05,
+          s.z + Math.cos(s.heading) * 24
+        );
+        rearCamera.aspect = mw / mh;
+        rearCamera.updateProjectionMatrix();
+        renderer.setScissorTest(true);
+        renderer.setViewport(mx, my, mw, mh);
+        renderer.setScissor(mx, my, mw, mh);
+        renderer.clearDepth();
+        renderer.render(scene, rearCamera);
+        renderer.setScissorTest(false);
+      }
       rafId = window.requestAnimationFrame(tick);
     };
 
@@ -1699,8 +1805,8 @@ export function Driving3DSimulator({
       <div className="relative h-[340px] w-full overflow-hidden rounded-2xl border-2 border-slate-700 bg-slate-950 shadow-2xl sm:h-[460px]">
         <div ref={mountRef} className="h-full w-full touch-none select-none" />
 
-        {/* Top-Left Camera View & Gear Pill */}
-        <div className="absolute left-2.5 top-2.5 z-10 flex flex-wrap items-center gap-1.5">
+        {/* Top-Left Camera View Pill */}
+        <div className="absolute left-2.5 top-2.5 z-10 flex items-center gap-1.5">
           <button
             type="button"
             onClick={() =>
@@ -1717,17 +1823,29 @@ export function Driving3DSimulator({
               ? "3D Cockpit"
               : "Top-Down"}
           </button>
+        </div>
 
+        {/* Top-Center Live Rear-View Mirror Frame */}
+        {(cameraMode === "cockpit" || gear === "R") && (
+          <div className="pointer-events-none absolute top-[10px] left-1/2 z-10 h-[48px] w-[138px] -translate-x-1/2 rounded-xl border-2 border-slate-600/90 shadow-[0_0_20px_rgba(0,0,0,0.75)] sm:h-[74px] sm:w-[220px]">
+            <span className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 rounded bg-slate-900/95 px-1.5 py-0.5 font-mono text-[8px] font-black tracking-widest text-amber-300 border border-slate-700">
+              REAR MIRROR
+            </span>
+          </div>
+        )}
+
+        {/* Top-Right Gear Pill */}
+        <div className="absolute right-2.5 top-2.5 z-10">
           <button
             type="button"
             onClick={toggleGear}
-            className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 font-mono text-xs font-black backdrop-blur transition-all ${
+            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 font-mono text-[11px] font-black backdrop-blur transition-all sm:px-3 sm:text-xs ${
               gear === "R"
                 ? "border-pplate bg-pplate text-white shadow-glowRed"
                 : "border-highway bg-highway/85 text-white"
             }`}
           >
-            GEAR: {gear === "D" ? "D (Drive)" : "R (Reverse)"}
+            GEAR: {gear === "D" ? "D" : "R"}
           </button>
         </div>
 
