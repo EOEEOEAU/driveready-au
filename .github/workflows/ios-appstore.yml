@@ -33,8 +33,10 @@ jobs:
             fi
           done
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install build and signing tools
+        run: |
+          brew install xcodegen
+          pipx install codemagic-cli-tools
 
       - name: Generate DriveReadyAU.xcodeproj & set build number
         working-directory: ios/DriveReadyAU
@@ -42,64 +44,40 @@ jobs:
           xcodegen generate
           agvtool new-version -all "${{ github.event.inputs.build_number }}"
 
-      - name: Configure App Store Connect API Key & ExportOptions
+      - name: Configure distribution signing
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.ASC_KEY_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
+        run: |
+          keychain initialize
+          app-store-connect fetch-signing-files au.driveready.app --type IOS_APP_STORE --strict-match-identifier --create
+          keychain add-certificates
+          xcode-project use-profiles \
+            --project ios/DriveReadyAU/DriveReadyAU.xcodeproj \
+            --export-options-plist ios/DriveReadyAU/ExportOptions.generated.plist \
+            --custom-export-options '{"destination":"upload","manageAppVersionAndBuildNumber":false}'
+
+      - name: Archive and upload to App Store Connect
         working-directory: ios/DriveReadyAU
         env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
         run: |
           mkdir -p "$HOME/.private_keys"
           printf "%s" "$ASC_PRIVATE_KEY" > "$HOME/.private_keys/AuthKey_${ASC_KEY_ID}.p8"
-
-          cat <<EOF > ExportOptions.generated.plist
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>destination</key>
-            <string>upload</string>
-            <key>method</key>
-            <string>app-store-connect</string>
-            <key>signingStyle</key>
-            <string>automatic</string>
-            <key>teamID</key>
-            <string>${APPLE_TEAM_ID}</string>
-            <key>stripSwiftSymbols</key>
-            <true/>
-            <key>uploadSymbols</key>
-            <true/>
-            <key>manageAppVersionAndBuildNumber</key>
-            <false/>
-          </dict>
-          </plist>
-          EOF
-
-      - name: Archive & Upload directly to App Store Connect / TestFlight
-        working-directory: ios/DriveReadyAU
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-        run: |
           xcodebuild archive \
             -project DriveReadyAU.xcodeproj \
             -scheme DriveReadyAU \
             -configuration Release \
             -destination "generic/platform=iOS" \
-            -archivePath "$PWD/build/DriveReadyAU.xcarchive" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CODE_SIGNING_ALLOWED=NO \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$HOME/.private_keys/AuthKey_${ASC_KEY_ID}.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-
+            -archivePath "$PWD/build/DriveReadyAU.xcarchive"
           xcodebuild -exportArchive \
             -archivePath "$PWD/build/DriveReadyAU.xcarchive" \
             -exportPath "$PWD/build/export" \
             -exportOptionsPlist ExportOptions.generated.plist \
-            -allowProvisioningUpdates \
             -authenticationKeyPath "$HOME/.private_keys/AuthKey_${ASC_KEY_ID}.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
