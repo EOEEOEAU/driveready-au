@@ -12,6 +12,7 @@ import {
   startNetlifyGoogleOAuth,
 } from "@/lib/googleAuth";
 import { HumanVerification } from "@/components/ui/HumanVerification";
+import { OnboardingShowcase } from "@/components/ui/OnboardingShowcase";
 
 function GoogleLogo() {
   return (
@@ -98,22 +99,28 @@ function LoginContent() {
   };
 
   return (
-    <div className="mx-auto max-w-md space-y-5 py-10">
+    <div className="mx-auto max-w-5xl space-y-6 py-4 sm:py-8">
       <div className="text-center">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-slate-950 bg-lplate text-3xl font-black text-slate-950 shadow-glowYellow">
           L
         </div>
-        <h1 className="mt-4 text-2xl font-black tracking-tight text-white">
-          Sign In to DriveReady AU
+        <h1 className="mt-4 text-2xl font-black tracking-tight text-white sm:text-3xl">
+          DriveReady AU — Pass Your Australian Driving Test
         </h1>
-        <p className="mt-1.5 text-xs text-slate-400">
-          One Google login for Students &amp; Driving Trainers — your portal
-          opens automatically based on your email address.
+        <p className="mt-1.5 text-xs text-slate-400 sm:text-sm">
+          Animated 4-step prep, 2D Racing-Lab Sim &amp; unified Google / Apple
+          Sign-In for Students &amp; Driving Trainers.
         </p>
       </div>
 
-      {/* Single Clean Google-Only Sign Up / Sign In Card */}
-      <div className="space-y-5 rounded-2xl border border-slate-800 bg-road-card p-6 sm:p-7">
+      {/* 2-Column Landing Grid: Animated Onboarding Screen + VO Video | Human Check & Sign-In */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <OnboardingShowcase />
+        </div>
+
+        {/* Single Clean Sign Up / Sign In Card */}
+        <div className="space-y-5 rounded-2xl border border-slate-800 bg-road-card p-6 sm:p-7 lg:col-span-5">
         <HumanVerification onVerified={setHumanVerified} />
 
         <div className="space-y-2">
@@ -161,6 +168,7 @@ function LoginContent() {
             <p>{googleNotice}</p>
           </div>
         )}
+        </div>
       </div>
 
       {/* Public Onboarding Guide & Subscription Links */}
