@@ -98,84 +98,229 @@ function createTextSignTexture(
   return tex;
 }
 
+function createAsphaltTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(0, 0, 256, 256);
+  // Subtle aggregate grain
+  for (let i = 0; i < 1800; i++) {
+    const x = (i * 73) % 256;
+    const y = (i * 137) % 256;
+    ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.08)";
+    ctx.fillRect(x, y, 2, 2);
+  }
+  // Subtle tire wear tracks
+  ctx.fillStyle = "rgba(15,23,42,0.22)";
+  ctx.fillRect(54, 0, 34, 256);
+  ctx.fillRect(168, 0, 34, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createSkyDomeTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 32;
+  c.height = 256;
+  const ctx = c.getContext("2d")!;
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, "#1d4ed8");
+  grad.addColorStop(0.45, "#38bdf8");
+  grad.addColorStop(0.75, "#bae6fd");
+  grad.addColorStop(0.92, "#fde68a");
+  grad.addColorStop(1, "#fca5a5");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 32, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createBuildingTexture(baseHex: string): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 256;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 128, 256);
+  for (let row = 16; row < 240; row += 28) {
+    for (let col = 14; col < 114; col += 26) {
+      const lit = (row + col) % 3 !== 0;
+      ctx.fillStyle = lit ? "#bae6fd" : "#1e293b";
+      ctx.fillRect(col, row, 16, 18);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function build3DCar(
   bodyColorHex: number,
   opts?: { isVan?: boolean; addLPlate?: boolean }
 ): {
   group: THREE.Group;
+  bodyGroup: THREE.Group;
   wheels: THREE.Mesh[];
+  frontWheelPivots: THREE.Group[];
   brakeLights: THREE.Mesh[];
+  reverseLights: THREE.Mesh[];
   leftSignal: THREE.Mesh;
   rightSignal: THREE.Mesh;
+  steeringWheel: THREE.Group;
 } {
   const group = new THREE.Group();
+  const bodyGroup = new THREE.Group();
+  group.add(bodyGroup);
+
   const bodyMat = new THREE.MeshStandardMaterial({
     color: bodyColorHex,
-    metalness: 0.45,
-    roughness: 0.28,
+    metalness: 0.35,
+    roughness: 0.22,
   });
-  const darkMat = new THREE.MeshStandardMaterial({
+  const trimMat = new THREE.MeshStandardMaterial({
     color: 0x0f172a,
-    roughness: 0.7,
+    roughness: 0.65,
   });
   const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x1e293b,
-    metalness: 0.85,
-    roughness: 0.12,
+    color: 0x0f172a,
+    metalness: 0.9,
+    roughness: 0.08,
+  });
+  const rimMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    metalness: 0.8,
+    roughness: 0.25,
   });
 
-  const w = opts?.isVan ? 2.05 : 1.88;
-  const h = opts?.isVan ? 1.25 : 0.62;
-  const l = opts?.isVan ? 4.7 : 4.2;
+  const w = opts?.isVan ? 2.05 : 1.9;
+  const h = opts?.isVan ? 1.25 : 0.58;
+  const l = opts?.isVan ? 4.7 : 4.25;
+
+  // Lower bumper / skirt
+  const bumper = new THREE.Mesh(
+    new THREE.BoxGeometry(w + 0.04, 0.22, l + 0.08),
+    trimMat
+  );
+  bumper.position.y = 0.32;
+  bodyGroup.add(bumper);
 
   // Main chassis
   const chassis = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), bodyMat);
-  chassis.position.y = h / 2 + 0.32;
+  chassis.position.y = h / 2 + 0.34;
   chassis.castShadow = true;
   chassis.receiveShadow = true;
-  group.add(chassis);
+  bodyGroup.add(chassis);
 
-  // Cabin
+  // Cabin + Windshield + Side Mirrors + Spoiler
+  const steeringWheel = new THREE.Group();
   if (!opts?.isVan) {
     const cabin = new THREE.Mesh(
-      new THREE.BoxGeometry(w * 0.84, 0.54, l * 0.52),
+      new THREE.BoxGeometry(w * 0.82, 0.54, l * 0.5),
       bodyMat
     );
-    cabin.position.set(0, h + 0.56, 0.12);
+    cabin.position.set(0, h + 0.58, 0.16);
     cabin.castShadow = true;
-    group.add(cabin);
+    bodyGroup.add(cabin);
 
     const glass = new THREE.Mesh(
-      new THREE.BoxGeometry(w * 0.86, 0.42, l * 0.48),
+      new THREE.BoxGeometry(w * 0.85, 0.42, l * 0.46),
       glassMat
     );
-    glass.position.set(0, h + 0.56, 0.12);
-    group.add(glass);
+    glass.position.set(0, h + 0.58, 0.16);
+    bodyGroup.add(glass);
+
+    // Front & rear sloped windshields
+    const frontWin = new THREE.Mesh(
+      new THREE.BoxGeometry(w * 0.78, 0.46, 0.12),
+      glassMat
+    );
+    frontWin.position.set(0, h + 0.55, -l * 0.19);
+    frontWin.rotation.x = 0.42;
+    bodyGroup.add(frontWin);
+
+    // Roof spoiler
+    const spoiler = new THREE.Mesh(
+      new THREE.BoxGeometry(w * 0.82, 0.08, 0.28),
+      trimMat
+    );
+    spoiler.position.set(0, h + 0.87, l * 0.34);
+    bodyGroup.add(spoiler);
+
+    // Side mirrors
+    for (const sx of [-w * 0.52, w * 0.52]) {
+      const mirror = new THREE.Mesh(
+        new THREE.BoxGeometry(0.2, 0.12, 0.14),
+        bodyMat
+      );
+      mirror.position.set(sx, h + 0.38, -l * 0.14);
+      bodyGroup.add(mirror);
+    }
+
+    // Interior RHD Dashboard & Steering Wheel (visible in Cockpit mode)
+    const dash = new THREE.Mesh(
+      new THREE.BoxGeometry(w * 0.74, 0.22, 0.36),
+      trimMat
+    );
+    dash.position.set(0, h + 0.32, -l * 0.16);
+    bodyGroup.add(dash);
+
+    const wheelRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.16, 0.025, 8, 20),
+      trimMat
+    );
+    const wheelHub = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.05, 0.04, 12),
+      rimMat
+    );
+    wheelHub.rotation.x = Math.PI / 2;
+    steeringWheel.add(wheelRim, wheelHub);
+    steeringWheel.position.set(0.42, h + 0.43, -l * 0.08);
+    steeringWheel.rotation.x = -0.28;
+    bodyGroup.add(steeringWheel);
   } else {
     const frontGlass = new THREE.Mesh(
       new THREE.BoxGeometry(w * 0.88, 0.52, 0.2),
       glassMat
     );
     frontGlass.position.set(0, 1.35, -l / 2 + 0.12);
-    group.add(frontGlass);
+    bodyGroup.add(frontGlass);
   }
 
-  // Headlights (+ front -Z)
+  // Headlights (+ front -Z) & Front Grille
   const headMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
-  for (const sx of [-w * 0.34, w * 0.34]) {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.08), headMat);
-    hl.position.set(sx, 0.62, -l / 2 - 0.02);
-    group.add(hl);
+  for (const sx of [-w * 0.35, w * 0.35]) {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.08), headMat);
+    hl.position.set(sx, 0.64, -l / 2 - 0.02);
+    bodyGroup.add(hl);
   }
+  const grille = new THREE.Mesh(
+    new THREE.BoxGeometry(w * 0.42, 0.18, 0.06),
+    trimMat
+  );
+  grille.position.set(0, 0.52, -l / 2 - 0.02);
+  bodyGroup.add(grille);
 
-  // Brake / tail lights (+ rear +Z)
+  // Brake / tail lights + White Reverse lights (+ rear +Z)
   const brakeLights: THREE.Mesh[] = [];
+  const reverseLights: THREE.Mesh[] = [];
   for (const sx of [-w * 0.34, w * 0.34]) {
     const blMat = new THREE.MeshBasicMaterial({ color: 0x991b1b });
     const bl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.08), blMat);
-    bl.position.set(sx, 0.68, l / 2 + 0.02);
-    group.add(bl);
+    bl.position.set(sx, 0.72, l / 2 + 0.02);
+    bodyGroup.add(bl);
     brakeLights.push(bl);
+
+    const rlMat = new THREE.MeshBasicMaterial({ color: 0x475569 });
+    const rl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.085), rlMat);
+    rl.position.set(sx * 0.62, 0.72, l / 2 + 0.022);
+    bodyGroup.add(rl);
+    reverseLights.push(rl);
   }
 
   // Rear Left & Right Signal lamps
@@ -185,44 +330,71 @@ function build3DCar(
     new THREE.BoxGeometry(0.18, 0.12, 0.09),
     leftSigMat
   );
-  leftSignal.position.set(-w * 0.44, 0.68, l / 2 + 0.025);
+  leftSignal.position.set(-w * 0.45, 0.72, l / 2 + 0.025);
   const rightSignal = new THREE.Mesh(
     new THREE.BoxGeometry(0.18, 0.12, 0.09),
     rightSigMat
   );
-  rightSignal.position.set(w * 0.44, 0.68, l / 2 + 0.025);
-  group.add(leftSignal, rightSignal);
+  rightSignal.position.set(w * 0.45, 0.72, l / 2 + 0.025);
+  bodyGroup.add(leftSignal, rightSignal);
 
-  // Australian L-Plate on rear boot if player car
+  // Australian L-Plate on rear & front if player car
   if (opts?.addLPlate) {
     const lTex = createTextSignTexture("#FACC15", "#0F172A", "#0F172A", "L");
-    const lMesh = new THREE.Mesh(
+    const lRear = new THREE.Mesh(
       new THREE.PlaneGeometry(0.34, 0.34),
       new THREE.MeshBasicMaterial({ map: lTex })
     );
-    lMesh.position.set(0, 0.72, l / 2 + 0.045);
-    group.add(lMesh);
+    lRear.position.set(0, 0.72, l / 2 + 0.048);
+    bodyGroup.add(lRear);
+
+    const lFront = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.3, 0.3),
+      new THREE.MeshBasicMaterial({ map: lTex })
+    );
+    lFront.position.set(0, 0.7, -l / 2 - 0.048);
+    lFront.rotation.y = Math.PI;
+    bodyGroup.add(lFront);
   }
 
-  // 4 Wheels
+  // 4 Wheels with Silver Alloy Rims & Steerable Front Pivots
   const wheels: THREE.Mesh[] = [];
-  const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 16);
-  wheelGeo.rotateZ(Math.PI / 2);
-  const wheelPositions: Array<[number, number, number]> = [
-    [-w * 0.48, 0.34, -l * 0.31],
-    [w * 0.48, 0.34, -l * 0.31],
-    [-w * 0.48, 0.34, l * 0.31],
-    [w * 0.48, 0.34, l * 0.31],
+  const frontWheelPivots: THREE.Group[] = [];
+  const tireGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.25, 18);
+  tireGeo.rotateZ(Math.PI / 2);
+  const rimGeo = new THREE.CylinderGeometry(0.21, 0.21, 0.26, 12);
+  rimGeo.rotateZ(Math.PI / 2);
+
+  const wheelPositions: Array<{ x: number; y: number; z: number; front: boolean }> = [
+    { x: -w * 0.48, y: 0.35, z: -l * 0.31, front: true },
+    { x: w * 0.48, y: 0.35, z: -l * 0.31, front: true },
+    { x: -w * 0.48, y: 0.35, z: l * 0.31, front: false },
+    { x: w * 0.48, y: 0.35, z: l * 0.31, front: false },
   ];
-  for (const [wx, wy, wz] of wheelPositions) {
-    const wm = new THREE.Mesh(wheelGeo, darkMat);
-    wm.position.set(wx, wy, wz);
-    wm.castShadow = true;
-    group.add(wm);
-    wheels.push(wm);
+  for (const wp of wheelPositions) {
+    const pivot = new THREE.Group();
+    pivot.position.set(wp.x, wp.y, wp.z);
+    const tire = new THREE.Mesh(tireGeo, trimMat);
+    tire.castShadow = true;
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    tire.add(rim);
+    pivot.add(tire);
+    group.add(pivot);
+    wheels.push(tire);
+    if (wp.front) frontWheelPivots.push(pivot);
   }
 
-  return { group, wheels, brakeLights, leftSignal, rightSignal };
+  return {
+    group,
+    bodyGroup,
+    wheels,
+    frontWheelPivots,
+    brakeLights,
+    reverseLights,
+    leftSignal,
+    rightSignal,
+    steeringWheel,
+  };
 }
 
 function buildCone(): THREE.Group {
@@ -247,7 +419,7 @@ function buildCone(): THREE.Group {
   return g;
 }
 
-function buildTree(): THREE.Group {
+function buildTree(variant: "green" | "sakura" | "jacaranda" = "green"): THREE.Group {
   const g = new THREE.Group();
   const trunk = new THREE.Mesh(
     new THREE.CylinderGeometry(0.18, 0.28, 3.2, 8),
@@ -256,16 +428,45 @@ function buildTree(): THREE.Group {
   trunk.position.y = 1.6;
   trunk.castShadow = true;
 
+  const colorHex =
+    variant === "sakura"
+      ? 0xf472b6
+      : variant === "jacaranda"
+      ? 0xa855f7
+      : 0x16a34a;
   const crownMat = new THREE.MeshStandardMaterial({
-    color: 0x166534,
-    roughness: 0.85,
+    color: colorHex,
+    roughness: 0.78,
   });
-  const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.65, 1), crownMat);
-  c1.position.set(0, 3.9, 0);
+  const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7, 1), crownMat);
+  c1.position.set(0, 4.0, 0);
   c1.castShadow = true;
-  const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.2, 1), crownMat);
-  c2.position.set(0.8, 3.3, 0.5);
-  g.add(trunk, c1, c2);
+  const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.25, 1), crownMat);
+  c2.position.set(0.85, 3.4, 0.45);
+  const c3 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 1), crownMat);
+  c3.position.set(-0.75, 3.3, -0.35);
+  g.add(trunk, c1, c2, c3);
+  return g;
+}
+
+function buildStreetLamp(side: number): THREE.Group {
+  const g = new THREE.Group();
+  const poleMat = new THREE.MeshStandardMaterial({
+    color: 0x334155,
+    metalness: 0.6,
+    roughness: 0.35,
+  });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 5.4, 8), poleMat);
+  pole.position.y = 2.7;
+  pole.castShadow = true;
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.1), poleMat);
+  arm.position.set(-side * 0.7, 5.35, 0);
+  const bulb = new THREE.Mesh(
+    new THREE.BoxGeometry(0.36, 0.12, 0.22),
+    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+  );
+  bulb.position.set(-side * 1.35, 5.26, 0);
+  g.add(pole, arm, bulb);
   return g;
 }
 
@@ -516,7 +717,10 @@ export function Driving3DSimulator({
       }
       if (
         runStateRef.current === "ready" &&
-        (e.code === "KeyW" || e.code === "ArrowUp")
+        (e.code === "KeyW" ||
+          e.code === "ArrowUp" ||
+          e.code === "KeyS" ||
+          e.code === "ArrowDown")
       ) {
         runStateRef.current = "running";
         setRunState("running");
@@ -553,18 +757,20 @@ export function Driving3DSimulator({
     if (!container) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x87ceeb);
-    scene.fog = new THREE.FogExp2(0x93c5fd, 0.0085);
+    scene.background = new THREE.Color(0x7dd3fc);
+    scene.fog = new THREE.FogExp2(0xbae6fd, 0.0055);
 
     const width = container.clientWidth || 800;
     const height = container.clientHeight || 480;
 
-    const camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 260);
+    const camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 320);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
@@ -578,17 +784,60 @@ export function Driving3DSimulator({
     };
     window.addEventListener("resize", onResize);
 
-    // Golden-Hour Australian Sunlight
-    const hemiLight = new THREE.HemisphereLight(0xfef9c3, 0x14532d, 0.78);
+    // Stylized Anime Sky Dome & Drifting Clouds (教妹妹開車 aesthetic)
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(240, 24, 16),
+      new THREE.MeshBasicMaterial({
+        map: createSkyDomeTexture(),
+        side: THREE.BackSide,
+        depthWrite: false,
+      })
+    );
+    scene.add(skyDome);
+
+    const sunDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(14, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, fog: false })
+    );
+    sunDisc.position.set(85, 95, -160);
+    sunDisc.lookAt(0, 0, 0);
+    scene.add(sunDisc);
+
+    const clouds: THREE.Group[] = [];
+    const cloudMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.9,
+      fog: false,
+    });
+    for (let i = 0; i < 12; i++) {
+      const cg = new THREE.Group();
+      for (const [ox, oy, oz, r] of [
+        [0, 0, 0, 4.2],
+        [3.4, -0.5, 0.4, 3.1],
+        [-3.2, -0.6, -0.3, 3.0],
+      ]) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), cloudMat);
+        puff.position.set(ox, oy, oz);
+        puff.scale.set(1.4, 0.65, 1.0);
+        cg.add(puff);
+      }
+      cg.position.set(((i * 53) % 180) - 90, 42 + (i % 4) * 7, -30 - i * 30);
+      scene.add(cg);
+      clouds.push(cg);
+    }
+
+    // Vibrant Golden-Hour Anime Sunlight
+    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x15803d, 0.95);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+    const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.55);
     sunLight.position.set(35, 55, 25);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.mapSize.set(2048, 2048);
     sunLight.shadow.camera.near = 5;
     sunLight.shadow.camera.far = 160;
-    const dCam = 45;
+    const dCam = 48;
     sunLight.shadow.camera.left = -dCam;
     sunLight.shadow.camera.right = dCam;
     sunLight.shadow.camera.top = dCam;
@@ -596,26 +845,34 @@ export function Driving3DSimulator({
     scene.add(sunLight);
     scene.add(sunLight.target);
 
-    // Grass Terrain
+    // Lush Grass Terrain
     const grass = new THREE.Mesh(
-      new THREE.PlaneGeometry(500, 750),
-      new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.95 })
+      new THREE.PlaneGeometry(520, 780),
+      new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.92 })
     );
     grass.rotation.x = -Math.PI / 2;
     grass.position.set(0, -0.02, -200);
     grass.receiveShadow = true;
     scene.add(grass);
 
-    // Build 3D Road Ribbon (Segmented along -Z so curves & lines render seamlessly!)
+    // Build 3D Road Ribbon (Segmented along -Z with textured asphalt & sidewalks)
     const routeLength = isParkingScenario ? 85 : 390;
+    const asphaltTex = createAsphaltTexture();
     const roadMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
-      roughness: 0.85,
+      map: asphaltTex,
+      roughness: 0.8,
+      metalness: 0.05,
+    });
+    const sidewalkMat = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      roughness: 0.9,
     });
     const whiteLineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
     const yellowLineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
     const kerbRedMat = new THREE.MeshStandardMaterial({ color: 0xe11d48 });
     const kerbWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc });
+    const bldgTex1 = createBuildingTexture("#334155");
+    const bldgTex2 = createBuildingTexture("#475569");
 
     const roadHalfW = isParkingScenario ? 7.2 : 4.2;
     const segStep = 4;
@@ -640,7 +897,7 @@ export function Driving3DSimulator({
       roadSeg.receiveShadow = true;
       scene.add(roadSeg);
 
-      // Kerbs
+      // Kerbs & Sidewalk strips
       const alt = Math.floor(dist / segStep) % 2 === 0;
       for (const side of [-1, 1]) {
         const kerb = new THREE.Mesh(
@@ -655,6 +912,19 @@ export function Driving3DSimulator({
         kerb.rotation.y = -yaw;
         kerb.receiveShadow = true;
         scene.add(kerb);
+
+        const sw = new THREE.Mesh(
+          new THREE.BoxGeometry(2.2, 0.08, segLen),
+          sidewalkMat
+        );
+        sw.position.set(
+          midX + Math.cos(yaw) * side * (roadHalfW + 1.5),
+          0.04,
+          midZ + Math.sin(yaw) * side * (roadHalfW + 1.5)
+        );
+        sw.rotation.y = -yaw;
+        sw.receiveShadow = true;
+        scene.add(sw);
       }
 
       // Centre & lane markings
@@ -680,10 +950,16 @@ export function Driving3DSimulator({
         }
       }
 
-      // Eucalyptus trees & low-poly suburban buildings along roadside
+      // Stylized Sakura, Jacaranda & Eucalyptus trees + Streetlamps
       if (dist >= 0 && dist % 16 === 0) {
         for (const side of [-1, 1]) {
-          const tree = buildTree();
+          const variant =
+            (dist + (side > 0 ? 16 : 0)) % 48 === 0
+              ? "sakura"
+              : (dist + (side > 0 ? 16 : 0)) % 32 === 0
+              ? "jacaranda"
+              : "green";
+          const tree = buildTree(variant);
           tree.position.set(
             midX + side * (roadHalfW + 4.8 + ((dist * 7) % 3)),
             0,
@@ -692,16 +968,23 @@ export function Driving3DSimulator({
           scene.add(tree);
         }
       }
+      if (dist >= 0 && dist % 24 === 0) {
+        const side = (dist / 24) % 2 === 0 ? -1 : 1;
+        const lamp = buildStreetLamp(side);
+        lamp.position.set(midX + side * (roadHalfW + 1.8), 0, midZ);
+        scene.add(lamp);
+      }
       if (!isParkingScenario && dist > 10 && dist % 32 === 0) {
-        const bldgH = 6 + (dist % 9);
+        const bldgH = 7 + (dist % 11);
         const bldg = new THREE.Mesh(
-          new THREE.BoxGeometry(7, bldgH, 8),
+          new THREE.BoxGeometry(7.5, bldgH, 8.5),
           new THREE.MeshStandardMaterial({
-            color: dist % 64 === 0 ? 0x334155 : 0x475569,
-            roughness: 0.8,
+            map: dist % 64 === 0 ? bldgTex1 : bldgTex2,
+            roughness: 0.7,
           })
         );
-        bldg.position.set(midX - roadHalfW - 10, bldgH / 2, midZ);
+        const bSide = dist % 64 === 0 ? -1 : 1;
+        bldg.position.set(midX + bSide * (roadHalfW + 10.5), bldgH / 2, midZ);
         bldg.castShadow = true;
         bldg.receiveShadow = true;
         scene.add(bldg);
@@ -1039,28 +1322,41 @@ export function Driving3DSimulator({
         }
 
         const gas = keysRef.current.gas || gestureRef.current.gas;
-        const brake = keysRef.current.brake || gestureRef.current.brake;
+        const keyBrake = keysRef.current.brake;
+        const gestureStop = gestureRef.current.brake;
+        const brake = keyBrake || gestureStop;
         const left = keysRef.current.left || gestureRef.current.left;
         const right = keysRef.current.right || gestureRef.current.right;
         const turnAssist =
           !gas && !brake && (gestureRef.current.left || gestureRef.current.right);
 
-        // Realistic 3D Vehicle Physics with Drive (D) and Reverse (R) Gears
-        const maxSpeedMs = isParkingScenario ? 5.2 : 17.5; // ~18 km/h lot, ~63 km/h road
-        if (gas) {
-          const dir = gearRef.current === "D" ? 1 : -1;
-          s.speedMs = Math.max(
-            -4.5,
-            Math.min(maxSpeedMs, s.speedMs + dir * 8.2 * dt)
-          );
-        } else if (brake) {
+        // Realistic 3D Vehicle Physics:
+        // - W / Up / Gas accelerates in active gear (D = forward, R = backward)
+        // - S / Down / Brake-Rev brakes when moving forward, then reverses smoothly backward!
+        // - Two-hand gesture Stop always brings the car to 0 km/h.
+        const maxSpeedMs = isParkingScenario ? 5.6 : 17.5;
+        const maxReverseMs = -5.4;
+        if (gestureStop) {
           if (Math.abs(s.speedMs) > 0.25) {
-            const decel = Math.sign(s.speedMs) * 14 * dt;
+            const decel = Math.sign(s.speedMs) * 15 * dt;
             s.speedMs =
               Math.abs(decel) >= Math.abs(s.speedMs) ? 0 : s.speedMs - decel;
           } else {
             s.speedMs = 0;
           }
+        } else if (keyBrake) {
+          if (s.speedMs > 0.25) {
+            const decel = 15 * dt;
+            s.speedMs = Math.max(0, s.speedMs - decel);
+          } else {
+            s.speedMs = Math.max(maxReverseMs, s.speedMs - 7.8 * dt);
+          }
+        } else if (gas) {
+          const dir = gearRef.current === "D" ? 1 : -1;
+          s.speedMs = Math.max(
+            maxReverseMs,
+            Math.min(maxSpeedMs, s.speedMs + dir * 8.4 * dt)
+          );
         } else if (turnAssist && Math.abs(s.speedMs) < 3.6) {
           const dir = gearRef.current === "D" ? 1 : -1;
           s.speedMs += dir * 4.5 * dt;
@@ -1070,6 +1366,8 @@ export function Driving3DSimulator({
           s.speedMs =
             Math.abs(drag) >= Math.abs(s.speedMs) ? 0 : s.speedMs - drag;
         }
+
+        const isReversing = s.speedMs < -0.15 || gearRef.current === "R";
 
         const steerInput = (left ? 1 : 0) - (right ? 1 : 0);
         s.steerAngle += (steerInput * 0.56 - s.steerAngle) * Math.min(1, dt * 9);
@@ -1086,16 +1384,37 @@ export function Driving3DSimulator({
         const speedKmh = Math.abs(s.speedMs) * 3.6;
         soundRef.current.updateEngine(speedKmh);
 
-        // Update 3D player car transform + wheel spin + brake lights
+        // Update 3D player car transform, steerable front wheels, cockpit wheel, suspension & lights
         playerCar.group.position.set(s.x, 0, s.z);
         playerCar.group.rotation.y = s.heading;
+        const targetPitch = keyBrake && s.speedMs > 0.5 ? -0.025 : gas ? 0.018 : 0;
+        const targetRoll = s.steerAngle * Math.min(1, Math.abs(s.speedMs) / 8) * 0.055;
+        playerCar.bodyGroup.rotation.x +=
+          (targetPitch - playerCar.bodyGroup.rotation.x) * Math.min(1, dt * 8);
+        playerCar.bodyGroup.rotation.z +=
+          (targetRoll - playerCar.bodyGroup.rotation.z) * Math.min(1, dt * 8);
+        playerCar.steeringWheel.rotation.z = s.steerAngle * 2.2;
+        for (const fp of playerCar.frontWheelPivots) {
+          fp.rotation.y = s.steerAngle;
+        }
         for (const wMesh of playerCar.wheels) {
           wMesh.rotation.x -= s.speedMs * dt * 2.5;
         }
         for (const bl of playerCar.brakeLights) {
           (bl.material as THREE.MeshBasicMaterial).color.setHex(
-            brake ? 0xff2a55 : 0x7f1d1d
+            gestureStop || (keyBrake && s.speedMs > 0.25) ? 0xff2a55 : 0x7f1d1d
           );
+        }
+        for (const rl of playerCar.reverseLights) {
+          (rl.material as THREE.MeshBasicMaterial).color.setHex(
+            isReversing ? 0xffffff : 0x475569
+          );
+        }
+
+        // Gentle cloud drift
+        for (let ci = 0; ci < clouds.length; ci++) {
+          clouds[ci].position.x += dt * (0.4 + (ci % 3) * 0.15);
+          if (clouds[ci].position.x > 110) clouds[ci].position.x = -110;
         }
 
         // Move Sun shadow frustum with car
@@ -1167,13 +1486,13 @@ export function Driving3DSimulator({
           } else {
             s.parkingHoldSec = 0;
             if (gearRef.current === "D" && s.z > parkingTarget.z + 1) {
-              statusHint = "Drive forward past the green 3D bay, then switch to Reverse (R)!";
-            } else if (gearRef.current === "D") {
-              statusHint = "Now tap Gear R (Reverse) and steer smoothly into the green bay!";
+              statusHint = "Drive forward past the green 3D bay, then hold S / ↓ (or tap R) to reverse!";
+            } else if (gearRef.current === "D" && s.speedMs >= -0.1) {
+              statusHint = "Now hold S / ↓ (or tap Gear R) and steer smoothly into the green bay!";
             } else if (!insideBay) {
               statusHint = `Reversing: ${dist.toFixed(1)}m from bay centre · Angle offset ${angDeg}°`;
             } else {
-              statusHint = "Inside bay! Press Stop / Brake to hold 0 km/h!";
+              statusHint = "Inside bay! Release pedals to hold 0 km/h!";
             }
           }
 
@@ -1341,7 +1660,10 @@ export function Driving3DSimulator({
   const bindHold = (control: "gas" | "brake" | "left" | "right") => ({
     onPointerDown: (e: React.PointerEvent) => {
       e.preventDefault();
-      if (runStateRef.current === "ready" && control === "gas") {
+      if (
+        runStateRef.current === "ready" &&
+        (control === "gas" || control === "brake")
+      ) {
         runStateRef.current = "running";
         setRunState("running");
         soundRef.current.startEngine();
@@ -1408,6 +1730,18 @@ export function Driving3DSimulator({
             GEAR: {gear === "D" ? "D (Drive)" : "R (Reverse)"}
           </button>
         </div>
+
+        {/* Co-Driver / Instructor Dialogue Bubble (教妹妹開車 style) */}
+        {runState === "running" && (
+          <div className="pointer-events-none absolute right-2.5 bottom-2.5 z-10 hidden max-w-xs items-center gap-2 rounded-2xl border border-amber-300/40 bg-slate-950/85 px-3 py-2 text-[11px] text-amber-100 shadow-lg backdrop-blur sm:flex">
+            <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-amber-400 text-xs font-black text-slate-950">
+              妹
+            </span>
+            <span className="leading-snug font-semibold">
+              {telemetry.statusHint}
+            </span>
+          </div>
+        )}
 
         {/* Live Parking Sensor Radar HUD during Parking Exercises */}
         {parkingSensor && runState === "running" && (
@@ -1552,7 +1886,7 @@ export function Driving3DSimulator({
               className="flex h-14 flex-1 items-center justify-center gap-1 rounded-xl border border-pplate/60 bg-pplate/20 text-xs font-black text-rose-300 active:bg-pplate active:text-white select-none touch-none sm:h-12"
             >
               <ArrowDown className="h-5 w-5" />
-              <span>Stop</span>
+              <span>Brake / Rev</span>
             </button>
             <button
               type="button"
