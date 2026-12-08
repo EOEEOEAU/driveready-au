@@ -1,5 +1,5 @@
 # Codemagic Cloud macOS Build & Upload to Apple App Store Connect / TestFlight
-# Connect your GitHub repo on https://codemagic.io -> Add App Store Connect API Key -> Start Build!
+# Requires the App Store Connect integration named "driveready_asc_key" (Teams -> Integrations).
 workflows:
   ios-appstore-release:
     name: DriveReady AU iOS App Store Release
@@ -8,24 +8,41 @@ workflows:
     integrations:
       app_store_connect: driveready_asc_key
     environment:
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: au.driveready.app
       xcode: latest
+      vars:
+        BUNDLE_ID: au.driveready.app
+        XCODE_PROJECT: ios/DriveReadyAU/DriveReadyAU.xcodeproj
+        XCODE_SCHEME: DriveReadyAU
     scripts:
       - name: Generate Xcode project with XcodeGen
         script: |
           brew install xcodegen
           cd ios/DriveReadyAU
           xcodegen generate
-      - name: Apply App Store signing profiles
+          agvtool new-version -all "$BUILD_NUMBER"
+      - name: Prepare signing key
         script: |
-          xcode-project use-profiles --project ios/DriveReadyAU/DriveReadyAU.xcodeproj
+          # Use a persistent key if provided as a Codemagic secret, otherwise generate one for this build
+          if [ -z "$CERTIFICATE_PRIVATE_KEY" ]; then
+            openssl genrsa -out /tmp/dist_cert_key 2048
+            echo "CERTIFICATE_PRIVATE_KEY<<EOF" >> $CM_ENV
+            cat /tmp/dist_cert_key >> $CM_ENV
+            echo "EOF" >> $CM_ENV
+          fi
+      - name: Fetch or create App Store distribution certificate & profile
+        script: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --certificate-key "$CERTIFICATE_PRIVATE_KEY" \
+            --create
+          keychain add-certificates
+          xcode-project use-profiles --project "$XCODE_PROJECT"
       - name: Build & export App Store IPA
         script: |
           xcode-project build-ipa \
-            --project ios/DriveReadyAU/DriveReadyAU.xcodeproj \
-            --scheme DriveReadyAU
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
