@@ -3,6 +3,7 @@ import json
 import os
 import time
 import urllib.request
+import urllib.error
 import jwt
 
 token = jwt.encode(
@@ -16,8 +17,14 @@ token = jwt.encode(
 def get(path):
     req = urllib.request.Request("https://api.appstoreconnect.apple.com/v1/" + path,
                                  headers={"Authorization": "Bearer " + token})
-    with urllib.request.urlopen(req) as response:
-        return json.load(response)["data"]
+    try:
+        with urllib.request.urlopen(req) as response:
+            return json.load(response)["data"]
+    except urllib.error.HTTPError as error:
+        if error.code == 403 and ("betaGroups" in path or "betaTesters" in path):
+            print("ACCESS_UNVERIFIED", json.dumps({"path": path, "reason": "API permission denied"}))
+            return []
+        raise
 
 
 apps = get("apps?filter[bundleId]=au.driveready.app")
