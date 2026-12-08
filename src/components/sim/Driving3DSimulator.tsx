@@ -772,6 +772,8 @@ export function Driving3DSimulator({
 
     const camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 320);
     const rearCamera = new THREE.PerspectiveCamera(62, 2.8, 0.2, 180);
+    const leftMirrorCamera = new THREE.PerspectiveCamera(58, 2.2, 0.2, 140);
+    const rightMirrorCamera = new THREE.PerspectiveCamera(58, 2.2, 0.2, 140);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.setSize(width, height);
@@ -1726,10 +1728,13 @@ export function Driving3DSimulator({
       renderer.setViewport(0, 0, viewW, viewH);
       renderer.render(scene, camera);
 
-      // Live Rear-View Mirror Render (Top-Center in Cockpit or when Reversing)
+      // Live Rear-View + Left & Right Wing Mirrors (Cockpit or Reversing)
       const showMirror =
         camMode === "cockpit" || s.speedMs < -0.15 || gearRef.current === "R";
       if (showMirror) {
+        renderer.setScissorTest(true);
+
+        // 1. Center Rear-View Mirror
         const mw = viewW >= 640 ? 220 : 138;
         const mh = viewW >= 640 ? 74 : 48;
         const mx = Math.round((viewW - mw) / 2);
@@ -1744,11 +1749,48 @@ export function Driving3DSimulator({
         );
         rearCamera.aspect = mw / mh;
         rearCamera.updateProjectionMatrix();
-        renderer.setScissorTest(true);
         renderer.setViewport(mx, my, mw, mh);
         renderer.setScissor(mx, my, mw, mh);
         renderer.clearDepth();
         renderer.render(scene, rearCamera);
+
+        // 2. Left & Right Side Wing Mirrors
+        const sideW = viewW >= 640 ? 128 : 86;
+        const sideH = viewW >= 640 ? 56 : 40;
+        const sideY = viewH - sideH - 52;
+
+        // Left Wing Mirror (looks back & slightly left along left flank)
+        const lmX = s.x - Math.cos(s.heading) * 1.05 - Math.sin(s.heading) * 0.4;
+        const lmZ = s.z + Math.sin(s.heading) * 1.05 - Math.cos(s.heading) * 0.4;
+        leftMirrorCamera.position.set(lmX, 1.08, lmZ);
+        leftMirrorCamera.lookAt(
+          s.x - Math.cos(s.heading) * 2.9 + Math.sin(s.heading) * 18,
+          0.85,
+          s.z + Math.sin(s.heading) * 2.9 + Math.cos(s.heading) * 18
+        );
+        leftMirrorCamera.aspect = sideW / sideH;
+        leftMirrorCamera.updateProjectionMatrix();
+        renderer.setViewport(10, sideY, sideW, sideH);
+        renderer.setScissor(10, sideY, sideW, sideH);
+        renderer.clearDepth();
+        renderer.render(scene, leftMirrorCamera);
+
+        // Right Wing Mirror (looks back & slightly right along right flank)
+        const rmX = s.x + Math.cos(s.heading) * 1.05 - Math.sin(s.heading) * 0.4;
+        const rmZ = s.z - Math.sin(s.heading) * 1.05 - Math.cos(s.heading) * 0.4;
+        rightMirrorCamera.position.set(rmX, 1.08, rmZ);
+        rightMirrorCamera.lookAt(
+          s.x + Math.cos(s.heading) * 2.9 + Math.sin(s.heading) * 18,
+          0.85,
+          s.z - Math.sin(s.heading) * 2.9 + Math.cos(s.heading) * 18
+        );
+        rightMirrorCamera.aspect = sideW / sideH;
+        rightMirrorCamera.updateProjectionMatrix();
+        renderer.setViewport(viewW - sideW - 10, sideY, sideW, sideH);
+        renderer.setScissor(viewW - sideW - 10, sideY, sideW, sideH);
+        renderer.clearDepth();
+        renderer.render(scene, rightMirrorCamera);
+
         renderer.setScissorTest(false);
       }
       rafId = window.requestAnimationFrame(tick);
@@ -1825,13 +1867,27 @@ export function Driving3DSimulator({
           </button>
         </div>
 
-        {/* Top-Center Live Rear-View Mirror Frame */}
+        {/* Top-Center Live Rear-View Mirror + Left & Right Wing Mirrors */}
         {(cameraMode === "cockpit" || gear === "R") && (
-          <div className="pointer-events-none absolute top-[10px] left-1/2 z-10 h-[48px] w-[138px] -translate-x-1/2 rounded-xl border-2 border-slate-600/90 shadow-[0_0_20px_rgba(0,0,0,0.75)] sm:h-[74px] sm:w-[220px]">
-            <span className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 rounded bg-slate-900/95 px-1.5 py-0.5 font-mono text-[8px] font-black tracking-widest text-amber-300 border border-slate-700">
-              REAR MIRROR
-            </span>
-          </div>
+          <>
+            <div className="pointer-events-none absolute top-[10px] left-1/2 z-10 h-[48px] w-[138px] -translate-x-1/2 rounded-xl border-2 border-slate-600/90 shadow-[0_0_20px_rgba(0,0,0,0.75)] sm:h-[74px] sm:w-[220px]">
+              <span className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 rounded border border-slate-700 bg-slate-900/95 px-1.5 py-0.5 font-mono text-[8px] font-black tracking-widest text-amber-300">
+                REAR MIRROR
+              </span>
+            </div>
+
+            <div className="pointer-events-none absolute top-[52px] left-[10px] z-10 h-[40px] w-[86px] rounded-xl border-2 border-slate-600/90 shadow-[0_0_16px_rgba(0,0,0,0.75)] sm:h-[56px] sm:w-[128px]">
+              <span className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 rounded border border-slate-700 bg-slate-900/95 px-1.5 py-0.5 font-mono text-[8px] font-black tracking-widest text-sky-300">
+                L MIRROR
+              </span>
+            </div>
+
+            <div className="pointer-events-none absolute top-[52px] right-[10px] z-10 h-[40px] w-[86px] rounded-xl border-2 border-slate-600/90 shadow-[0_0_16px_rgba(0,0,0,0.75)] sm:h-[56px] sm:w-[128px]">
+              <span className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 rounded border border-slate-700 bg-slate-900/95 px-1.5 py-0.5 font-mono text-[8px] font-black tracking-widest text-sky-300">
+                R MIRROR
+              </span>
+            </div>
+          </>
         )}
 
         {/* Top-Right Gear Pill */}
