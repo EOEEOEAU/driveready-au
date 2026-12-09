@@ -8,9 +8,10 @@ struct WebContainerView: UIViewRepresentable {
     let url: URL
     @ObservedObject var storeKit: StoreKitManager
     let onOpenPaywall: () -> Void
+    let onGameMode: (Bool) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(storeKit: storeKit, onOpenPaywall: onOpenPaywall)
+        Coordinator(storeKit: storeKit, onOpenPaywall: onOpenPaywall, onGameMode: onGameMode)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -19,6 +20,7 @@ struct WebContainerView: UIViewRepresentable {
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(context.coordinator, name: "storeKit")
         config.userContentController.add(context.coordinator, name: "appleAuth")
+        config.userContentController.add(context.coordinator, name: "gameMode")
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.isOpaque = false
@@ -58,11 +60,13 @@ struct WebContainerView: UIViewRepresentable {
         let storeKit: StoreKitManager
         let appleAuth = AppleSignInManager()
         let onOpenPaywall: () -> Void
+        let onGameMode: (Bool) -> Void
         weak var webView: WKWebView?
 
-        init(storeKit: StoreKitManager, onOpenPaywall: @escaping () -> Void) {
+        init(storeKit: StoreKitManager, onOpenPaywall: @escaping () -> Void, onGameMode: @escaping (Bool) -> Void) {
             self.storeKit = storeKit
             self.onOpenPaywall = onOpenPaywall
+            self.onGameMode = onGameMode
         }
 
         // Grant on-device camera access cleanly inside WKWebView for Hand Gestures & Head Cam
@@ -124,6 +128,18 @@ struct WebContainerView: UIViewRepresentable {
             guard message.frameInfo.isMainFrame,
                   message.frameInfo.securityOrigin.protocol == "https",
                   message.frameInfo.securityOrigin.host == "drivereadyau.netlify.app" else { return }
+            if message.name == "gameMode",
+               let body = message.body as? [String: Any],
+               let active = body["active"] as? Bool {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, let scene = self.webView?.window?.windowScene else { return }
+                    AppDelegate.gameActive = active
+                    self.onGameMode(active)
+                    scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+                    scene.requestGeometryUpdate(.iOS(interfaceOrientations: active ? .landscape : .portrait))
+                }
+                return
+            }
             if message.name == "appleAuth" {
                 let body = message.body as? [String: Any]
                 Task { @MainActor in

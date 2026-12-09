@@ -1000,6 +1000,8 @@ export function Driving3DSimulator({
       // immersive layout remains usable even when the browser rejects it.
       setImmersive(true);
       await shellRef.current?.requestFullscreen?.().catch(() => {});
+      const orientation = screen.orientation as ScreenOrientation & { lock?: (mode: string) => Promise<void> };
+      await orientation?.lock?.("landscape").catch(() => {});
     }
   };
 
@@ -1024,8 +1026,21 @@ export function Driving3DSimulator({
     if (!immersive) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = previous; };
+    document.body.classList.add("driving-game-active");
+    const gameBridge = (window as Window & { webkit?: { messageHandlers?: { gameMode?: { postMessage: (body: { active: boolean }) => void } } } }).webkit?.messageHandlers?.gameMode;
+    gameBridge?.postMessage({ active: true });
+    return () => {
+      document.body.style.overflow = previous;
+      document.body.classList.remove("driving-game-active");
+      screen.orientation?.unlock?.();
+      gameBridge?.postMessage({ active: false });
+    };
   }, [immersive]);
+
+  const startDrive = () => {
+    if (!immersive) void toggleImmersive();
+    resetWorld(true);
+  };
 
   useEffect(() => {
     if (userPaused || activeTutorial || runState !== "running") releaseControls();
@@ -1311,6 +1326,7 @@ export function Driving3DSimulator({
           e.code === "KeyS" ||
           e.code === "ArrowDown")
       ) {
+        if (!immersive) void toggleImmersive();
         runStateRef.current = "running";
         setRunState("running");
         soundRef.current.startEngine();
@@ -3928,7 +3944,7 @@ export function Driving3DSimulator({
               <Button
                 variant="primary"
                 size="md"
-                onClick={() => resetWorld(true)}
+                onClick={startDrive}
               >
                 <Play className="h-4 w-4" />
                 Start 3D Drive
@@ -3938,7 +3954,7 @@ export function Driving3DSimulator({
                 size="md"
                 onClick={() => {
                   setHeadCamEnabled(true);
-                  resetWorld(true);
+                  startDrive();
                 }}
               >
                 <Eye className="h-4 w-4" />

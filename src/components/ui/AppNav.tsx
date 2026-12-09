@@ -72,7 +72,7 @@ export function AppNav() {
   return (
     <>
       {/* Top Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-road-bg/95 backdrop-blur-md">
+      <header data-app-navigation className="sticky top-0 z-40 border-b border-slate-800/90 bg-road-bg/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link href={homeHref} className="flex items-center gap-3 group">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-slate-950 bg-lplate font-black text-2xl text-slate-950 shadow-glowYellow transition-transform group-hover:scale-105">
@@ -169,7 +169,7 @@ export function AppNav() {
 
       {/* Mobile Bottom Tab Bar — ONLY visible once signed in! */}
       {isSignedIn && (
-        <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-800 bg-road-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
+        <nav data-app-navigation className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-800 bg-road-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
           <div className="mx-auto grid max-w-lg grid-cols-4 px-1.5 py-2">
             {navItems.map((item) => {
               const active = item.match(pathname);
