@@ -40,3 +40,14 @@
   background-image: radial-gradient(rgba(148, 163, 184, 0.1) 1px, transparent 1px);
   background-size: 20px 20px;
 }
+
+/* Hide Netlify deploy preview / drawer floating logo badge */
+[data-netlify-drawer],
+#netlify-drawer,
+.netlify-drawer,
+iframe[src*="netlify.com/"],
+iframe[title*="Netlify"] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}

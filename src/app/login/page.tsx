@@ -2,10 +2,13 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   BookOpen,
   Crown,
+  FlaskConical,
 } from "lucide-react";
+import { driveReadyRepo } from "@/lib/storage";
 import {
   fetchNetlifyIdentityStatus,
   IdentityProviderStatus,
@@ -47,8 +50,20 @@ function LoginContent() {
   });
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleNotice, setGoogleNotice] = useState<string | null>(null);
+  const router = useRouter();
   const [humanVerified, setHumanVerified] = useState(false);
   const [isIosApp, setIsIosApp] = useState(false);
+
+  const handleTestAccountLogin = () => {
+    const res = driveReadyRepo.loginWithCredentials(
+      "student",
+      "test@driveready.au",
+      "Test1234!"
+    );
+    if (res.ok) {
+      router.push("/simulator");
+    }
+  };
 
   useEffect(() => {
     fetchNetlifyIdentityStatus().then((st) => setIdentityStatus(st));
@@ -99,7 +114,20 @@ function LoginContent() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 py-4 sm:py-8">
+    <div className="relative mx-auto max-w-5xl space-y-6 py-4 sm:py-8">
+      {/* Full-Viewport Autoplaying Background Promo Video (no separate preview window or heavy scrim) */}
+      <video
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="auto"
+        poster="/app-store/AppStore-Promo-1200x630.png"
+        src="/promo-video.mp4"
+        className="pointer-events-none fixed inset-0 z-0 h-full w-full object-cover opacity-60"
+      />
+
+      <div className="relative z-10 space-y-6">
       <div className="text-center">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-slate-950 bg-lplate text-3xl font-black text-slate-950 shadow-glowYellow">
           L
@@ -108,19 +136,13 @@ function LoginContent() {
           DriveReady AU — Pass Your Australian Driving Test
         </h1>
         <p className="mt-1.5 text-xs text-slate-400 sm:text-sm">
-          Animated 4-step prep, 2D Racing-Lab Sim &amp; unified Google / Apple
-          Sign-In for Students &amp; Driving Trainers.
+          Animated 4-step prep, 3D Driving &amp; Parking Sim &amp; unified
+          Google / Apple Sign-In for Australian Learner Drivers.
         </p>
       </div>
 
-      {/* 2-Column Landing Grid: Animated Onboarding Screen + VO Video | Human Check & Sign-In */}
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <OnboardingShowcase />
-        </div>
-
-        {/* Single Clean Sign Up / Sign In Card */}
-        <div className="space-y-5 rounded-2xl border border-slate-800 bg-road-card p-6 sm:p-7 lg:col-span-5">
+      {/* Centered Sign Up / Sign In Card */}
+      <div className="mx-auto max-w-md space-y-5 rounded-2xl border border-slate-700/80 bg-road-card/80 p-6 shadow-2xl backdrop-blur-md sm:p-7">
         <HumanVerification onVerified={setHumanVerified} />
 
         <div className="space-y-2">
@@ -155,6 +177,20 @@ function LoginContent() {
               Complete the Human Verification Check above to enable Google Sign-In.
             </p>
           )}
+
+          <div className="pt-2 border-t border-slate-800">
+            <button
+              type="button"
+              onClick={handleTestAccountLogin}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-950/60 px-4 py-2.5 text-xs font-black text-emerald-300 transition-all hover:bg-emerald-900/70 hover:text-white"
+            >
+              <FlaskConical className="h-4 w-4" />
+              <span>QA Test Account (Unrestricted · test@driveready.au)</span>
+            </button>
+            <p className="mt-1 text-center font-mono text-[10px] text-slate-400">
+              test@driveready.au / Test1234! · Full access, no trial limit
+            </p>
+          </div>
         </div>
 
         {identityStatus.checked && identityStatus.googleEnabled && (
@@ -169,7 +205,9 @@ function LoginContent() {
           </div>
         )}
         </div>
-      </div>
+
+      {/* Onboarding Showcase placed cleanly at the bottom */}
+      <OnboardingShowcase />
 
       {/* Public Onboarding Guide & Subscription Links */}
       <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-center">
@@ -193,6 +231,7 @@ function LoginContent() {
         >
           Privacy &amp; Terms
         </Link>
+      </div>
       </div>
     </div>
   );

@@ -9,11 +9,9 @@ import {
   Crown,
   Gauge,
   GraduationCap,
-  Link2,
   LogIn,
   LogOut,
   Sprout,
-  Users,
 } from "lucide-react";
 import { AuthUser, driveReadyRepo } from "@/lib/storage";
 import { logoutNetlifyIdentity } from "@/lib/googleAuth";
@@ -28,33 +26,6 @@ const STUDENT_NAV = [
   },
   {
     href: "/quiz/mock",
-    label: "Theory Pool",
-    icon: GraduationCap,
-    match: (p: string) => p.startsWith("/quiz"),
-  },
-  {
-    href: "/simulator",
-    label: "3D Sim",
-    icon: CarFront,
-    match: (p: string) => p.startsWith("/simulator"),
-  },
-  {
-    href: "/my-trainer",
-    label: "My Trainer",
-    icon: Link2,
-    match: (p: string) => p.startsWith("/my-trainer") || p.startsWith("/lessons"),
-  },
-];
-
-const TRAINER_NAV = [
-  {
-    href: "/trainer",
-    label: "Trainer Portal",
-    icon: Users,
-    match: (p: string) => p.startsWith("/trainer"),
-  },
-  {
-    href: "/quiz/practice",
     label: "Theory Pool",
     icon: GraduationCap,
     match: (p: string) => p.startsWith("/quiz"),
@@ -88,9 +59,8 @@ export function AppNav() {
   }, []);
 
   const isSignedIn = mounted && authUser !== null;
-  const isTrainer = isSignedIn && authUser.role === "trainer";
-  const navItems = isTrainer ? TRAINER_NAV : STUDENT_NAV;
-  const homeHref = isSignedIn ? (isTrainer ? "/trainer" : "/") : "/login";
+  const navItems = STUDENT_NAV;
+  const homeHref = isSignedIn ? "/" : "/login";
 
   const handleLogout = async () => {
     await logoutNetlifyIdentity();
@@ -118,7 +88,7 @@ export function AppNav() {
                 </span>
               </div>
               <p className="hidden text-[11px] font-medium text-slate-400 sm:block">
-                {isTrainer ? "Trainer Portal" : "Australian Driving Prep"}
+                Australian Driving Prep
               </p>
             </div>
           </Link>
@@ -135,9 +105,7 @@ export function AppNav() {
                     href={item.href}
                     className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all ${
                       active
-                        ? isTrainer
-                          ? "bg-highway text-white shadow-glowGreen"
-                          : "bg-lplate text-slate-950 shadow-glowYellow"
+                        ? "bg-lplate text-slate-950 shadow-glowYellow"
                         : "text-slate-300 hover:bg-slate-800 hover:text-white"
                     }`}
                   >
@@ -164,7 +132,7 @@ export function AppNav() {
             </Link>
 
             <Link
-              href={isTrainer ? "/pricing?tab=trainer" : "/pricing"}
+              href="/pricing"
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
                 pathname.startsWith("/pricing")
                   ? "border-lplate bg-lplate/20 text-lplate"
@@ -200,12 +168,8 @@ export function AppNav() {
 
       {/* Mobile Bottom Tab Bar — ONLY visible once signed in! */}
       {isSignedIn && (
-        <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-800 bg-road-bg/95 backdrop-blur-md lg:hidden">
-          <div
-            className={`mx-auto grid max-w-lg px-1.5 py-2 ${
-              isTrainer ? "grid-cols-3" : "grid-cols-5"
-            }`}
-          >
+        <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-800 bg-road-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
+          <div className="mx-auto grid max-w-lg grid-cols-4 px-1.5 py-2">
             {navItems.map((item) => {
               const active = item.match(pathname);
               const Icon = item.icon;

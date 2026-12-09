@@ -57,6 +57,13 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     let active = true;
 
     const sync = async () => {
+      const st = driveReadyRepo.getState();
+      setAuthUser(st.authUser);
+      setRedeemed(st.redeemedAccess);
+      setActiveSub(st.activeSubscription);
+      setTrial(driveReadyRepo.getGlobalTrialStatus());
+      setChecked(true);
+
       const oauthUser = await completeNetlifyAuthCallback();
       if (!active) return;
 
@@ -70,30 +77,23 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         setRedeemed(next.redeemedAccess);
         setActiveSub(next.activeSubscription);
         setTrial(driveReadyRepo.getGlobalTrialStatus());
-        setChecked(true);
         if (pathname === "/login") {
-          router.replace(
-            next.authUser?.role === "trainer" ? "/trainer" : "/"
-          );
+          router.replace("/");
         }
         return;
       }
-
-      const st = driveReadyRepo.getState();
-      setAuthUser(st.authUser);
-      setRedeemed(st.redeemedAccess);
-      setActiveSub(st.activeSubscription);
-      setTrial(driveReadyRepo.getGlobalTrialStatus());
-      setChecked(true);
 
       if (!st.authUser && !isPublicPath) {
         const search =
           typeof window !== "undefined" ? window.location.search : "";
         const target = `${pathname}${search}`;
-        const roleHint = pathname.startsWith("/trainer") ? "&role=trainer" : "";
-        router.replace(
-          `/login?next=${encodeURIComponent(target)}${roleHint}`
-        );
+        const loginUrl = `/login?next=${encodeURIComponent(target)}`;
+        router.replace(loginUrl);
+        window.setTimeout(() => {
+          if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+            window.location.replace(loginUrl);
+          }
+        }, 600);
       }
     };
 
@@ -126,7 +126,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         setRedeemed(next.redeemedAccess);
         setActiveSub(next.activeSubscription);
         if (pathname === "/login") {
-          router.replace(next.authUser?.role === "trainer" ? "/trainer" : "/");
+          router.replace("/");
         }
       };
     }
@@ -221,8 +221,15 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           Redirecting to Sign In...
         </p>
         <p className="mt-1 text-xs text-slate-400">
-          Please sign up or log in as a Student or Trainer to continue.
+          Please sign up or log in to continue.
         </p>
+        <div className="mt-4">
+          <Link href="/login">
+            <Button size="sm" variant="primary">
+              Sign In / Sign Up
+            </Button>
+          </Link>
+        </div>
       </div>
     );
   }

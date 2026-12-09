@@ -10,7 +10,27 @@ export const PDA_ITEMS: PdaItemSummary["item"][] = [
   "Vehicle Management",
 ];
 
-export type HptScenarioId = "hpt-suburban" | "hpt-dusk";
+export type HptScenarioId =
+  | "hpt-suburban"
+  | "hpt-dusk"
+  | "hpt-school"
+  | "hpt-wet"
+  | "hpt-05"
+  | "hpt-06"
+  | "hpt-07"
+  | "hpt-08"
+  | "hpt-09"
+  | "hpt-10"
+  | "hpt-11"
+  | "hpt-12"
+  | "hpt-13"
+  | "hpt-14"
+  | "hpt-15"
+  | "hpt-16"
+  | "hpt-17"
+  | "hpt-18"
+  | "hpt-19"
+  | "hpt-20";
 
 export type RoadScenarioId =
   | "pda-full-mock"
@@ -18,7 +38,13 @@ export type RoadScenarioId =
   | "parallel-parking"
   | "suburban-stop"
   | "roundabout"
-  | "school-merge";
+  | "school-merge"
+  | "cbd-tram-box"
+  | "highway-merge"
+  | "coastal-hills"
+  | "rainy-night-pda"
+  | "hospital-zone"
+  | "express-mock";
 
 export type SimScenarioId = HptScenarioId | RoadScenarioId;
 
@@ -74,6 +100,212 @@ export const HPT_SCENARIOS: HptScenarioMeta[] = [
       "Spot blinking right indicators on oncoming traffic at intersections.",
       "Monitor left merging lanes early before traffic cuts across.",
     ],
+  },
+  {
+    id: "hpt-school",
+    title: "School Zone & Roundabout HPT",
+    subtitle: "40 km/h school zone & roundabout · 3 developing hazards",
+    lighting: "day",
+    speedKmh: 40,
+    hazardsCount: 3,
+    description:
+      "Official PDA HPT drill: spot a child stepping out near a 40 km/h school bus, an oncoming car failing to give way at a clockwise roundabout, and a reversing delivery van.",
+    tips: [
+      "Watch between parked SUVs near school crossings for movement.",
+      "Check right-side roundabout approaches for cars not slowing.",
+      "React at the first white reverse light or brake light cue.",
+    ],
+  },
+  {
+    id: "hpt-wet",
+    title: "Wet Arterial & Night Merge HPT",
+    subtitle: "Rainy low-grip 70 km/h corridor · 3 developing hazards",
+    lighting: "dusk",
+    speedKmh: 70,
+    hazardsCount: 3,
+    description:
+      "High-speed wet-road HPT: spot sudden brake lights in spray, an aggressive ute cutting across from a left slip lane, and an unlit cyclist near the kerb.",
+    tips: [
+      "Allow extra stopping distance on wet roads — react earlier!",
+      "Watch indicator flashes on merging vehicles in your left mirror.",
+      "Do not spam-click; wait for a genuine developing hazard.",
+    ],
+  },
+  {
+    id: "hpt-05",
+    title: "05 · CBD Peak Hour & Tramway",
+    subtitle: "Busy city lights & kerbside pedestrians · 3 hazards",
+    lighting: "day",
+    speedKmh: 50,
+    hazardsCount: 3,
+    description:
+      "Navigate CBD intersections: brake for a sudden taxi, wait for green + oncoming gap at lights, and react to a pedestrian stepping off the median.",
+    tips: ["Scan traffic lights early.", "Watch taxi brake lights.", "Check both kerb sides."],
+  },
+  {
+    id: "hpt-06",
+    title: "06 · Freeway On-Ramp & Merge",
+    subtitle: "High-speed 80 km/h arterial merge · 3 hazards",
+    lighting: "day",
+    speedKmh: 80,
+    hazardsCount: 3,
+    description:
+      "High-speed hazard timing: spot an aggressive ute cutting in from the slip lane, estimate an overtaking gap, and brake for sudden highway congestion.",
+    tips: ["Monitor left merge ramps early.", "Allow longer braking time at 80 km/h.", "Judge overtaking gaps cleanly."],
+  },
+  {
+    id: "hpt-07",
+    title: "07 · Night Suburban Driveways",
+    subtitle: "Low-light residential street · 3 hazards",
+    lighting: "dusk",
+    speedKmh: 50,
+    hazardsCount: 3,
+    description:
+      "Spot white reverse lights in dark driveways, judge headlight distance before turning right, and brake for a dark-clothed pedestrian.",
+    tips: ["Look for white reverse lights in driveways.", "Wait for oncoming headlights to clear.", "Scan streetlamp shadows."],
+  },
+  {
+    id: "hpt-08",
+    title: "08 · Shopping Precinct & Carpark",
+    subtitle: "40 km/h high-activity retail zone · 3 hazards",
+    lighting: "day",
+    speedKmh: 40,
+    hazardsCount: 3,
+    description:
+      "Handle busy carpark exits: react to reversing SUVs, parked cars pulling out from the kerb, and shoppers crossing between cars.",
+    tips: ["Watch parked car reverse lights.", "Check right indicators on kerbside cars.", "Expect pedestrians between vehicles."],
+  },
+  {
+    id: "hpt-09",
+    title: "09 · Coastal Drive & Cyclists",
+    subtitle: "60 km/h coastal road & parked doors · 3 hazards",
+    lighting: "day",
+    speedKmh: 60,
+    hazardsCount: 3,
+    description:
+      "Share the coastal road safely: spot opening car doors near cyclists, estimate safe gap to pass a breakdown, and brake for turning traffic.",
+    tips: ["Give cyclists 1m+ buffer.", "Watch parked driver doors.", "Wait for clear oncoming lane to overtake."],
+  },
+  {
+    id: "hpt-10",
+    title: "10 · Multi-Lane Roundabout Drill",
+    subtitle: "Clockwise roundabout & give-way · 3 hazards",
+    lighting: "day",
+    speedKmh: 50,
+    hazardsCount: 3,
+    description:
+      "Master Australian roundabouts: wait for circulating traffic from your right, spot kerb pull-outs on exit, and brake for lead traffic.",
+    tips: ["Always give way to traffic from your right.", "Watch exit lane congestion.", "Don't rush tight roundabout gaps."],
+  },
+  {
+    id: "hpt-11",
+    title: "11 · Heavy Rain Slip-Lane Merge",
+    subtitle: "Stormy 70 km/h wet-weather driving · 3 hazards",
+    lighting: "dusk",
+    speedKmh: 70,
+    hazardsCount: 3,
+    description:
+      "Heavy storm conditions: brake early for spray-obscured tail lights, wait for safe overtake gaps, and yield to slip-lane mergers.",
+    tips: ["Double your following gap in heavy rain.", "Watch slip-lane headlights.", "React at first brake-light flare."],
+  },
+  {
+    id: "hpt-12",
+    title: "12 · Sunset Glare & Right-Turn Gap",
+    subtitle: "Low sun & cross-traffic turns · 3 hazards",
+    lighting: "dusk",
+    speedKmh: 60,
+    hazardsCount: 3,
+    description:
+      "Low sun visibility: spot oncoming right-turners cutting across your path, wait for green + gap at traffic lights, and react to slowing cars.",
+    tips: ["Watch oncoming right indicators.", "Confirm green arrow/light before turning.", "Avoid guessing gap speeds."],
+  },
+  {
+    id: "hpt-13",
+    title: "13 · Hospital Precinct & Give Way",
+    subtitle: "40 km/h pedestrian & bus zone · 3 hazards",
+    lighting: "day",
+    speedKmh: 40,
+    hazardsCount: 3,
+    description:
+      "Busy hospital zone: brake for pedestrians near stopped buses, yield at roundabout approaches, and spot kerbside pull-outs.",
+    tips: ["Cover brake past stopped buses.", "Watch pedestrian crossings.", "Check kerbside indicators."],
+  },
+  {
+    id: "hpt-14",
+    title: "14 · Country Highway & Dusk Crossing",
+    subtitle: "80 km/h rural dusk highway · 3 hazards",
+    lighting: "dusk",
+    speedKmh: 80,
+    hazardsCount: 3,
+    description:
+      "High-speed dusk highway: react to unlit roadside crossings, estimate long headlight gaps at crossroads, and brake for turning utes.",
+    tips: ["Scan road verges in dusk light.", "Judge high-speed headlight gaps conservatively.", "Watch unlit intersections."],
+  },
+  {
+    id: "hpt-15",
+    title: "15 · Inner-City Dooring & Vans",
+    subtitle: "Tight 50 km/h café strip · 3 hazards",
+    lighting: "day",
+    speedKmh: 50,
+    hazardsCount: 3,
+    description:
+      "Tight inner-city strip: spot swinging driver doors near cyclists, delivery vans reversing, and kerbside cars pulling out.",
+    tips: ["Look inside parked mirrors for occupants.", "Anticipate cyclist swerves.", "Watch reversing delivery vans."],
+  },
+  {
+    id: "hpt-16",
+    title: "16 · School Pick-Up Double-Parked",
+    subtitle: "40 km/h peak school dismissal · 3 hazards",
+    lighting: "day",
+    speedKmh: 40,
+    hazardsCount: 3,
+    description:
+      "Peak school pick-up: children crossing near school buses, cars pulling out from the kerb, and roundabout give-way timing.",
+    tips: ["40 km/h max in active school zones.", "Expect kids behind buses.", "Watch for sudden U-turns/pull-outs."],
+  },
+  {
+    id: "hpt-17",
+    title: "17 · Night Traffic Lights & Gap Check",
+    subtitle: "Night arterial intersections · 3 hazards",
+    lighting: "dusk",
+    speedKmh: 60,
+    hazardsCount: 3,
+    description:
+      "Night intersection drill: wait patiently at red lights, judge oncoming headlight speed accurately, and brake for sudden stops.",
+    tips: ["Never creep into intersection on red.", "Estimate headlight speed before turning.", "Watch brake lights ahead."],
+  },
+  {
+    id: "hpt-18",
+    title: "18 · Wet Roundabout & Breakdown",
+    subtitle: "Rainy 50 km/h suburban loop · 3 hazards",
+    lighting: "dusk",
+    speedKmh: 50,
+    hazardsCount: 3,
+    description:
+      "Wet suburban loop: yield at slick roundabouts, wait for oncoming traffic before passing a breakdown, and brake for kerb pull-outs.",
+    tips: ["Brake smoothly before wet roundabouts.", "Wait for clear lane around breakdowns.", "Scan puddles and kerbside traffic."],
+  },
+  {
+    id: "hpt-19",
+    title: "19 · Arterial Bus Lane & Merge Pinch",
+    subtitle: "60 km/h commuter corridor · 3 hazards",
+    lighting: "day",
+    speedKmh: 60,
+    hazardsCount: 3,
+    description:
+      "Commuter arterial: watch pedestrians around stopped buses, utes merging from left slip lanes, and sudden braking queues.",
+    tips: ["Watch bus hazard lights.", "Check left slip lanes early.", "Keep safe buffer behind lead cars."],
+  },
+  {
+    id: "hpt-20",
+    title: "20 · Full Mixed Australian HPT Mock",
+    subtitle: "Official mixed difficulty assessment · 3 hazards",
+    lighting: "day",
+    speedKmh: 60,
+    hazardsCount: 3,
+    description:
+      "Final mixed HPT readiness check combining a turning-across-path hazard, traffic-light gap estimation, and cyclist dooring.",
+    tips: ["Combine early scanning with calm gap judgement.", "Avoid false-alarm clicks.", "Aim for 5/5 optimal response windows."],
   },
 ];
 
@@ -172,6 +404,102 @@ export const SIM_SCENARIOS: SimScenarioMeta[] = [
       "Check Mirror (M) and activate Right Indicator (E)",
       "Perform Head Check (Space/H) to inspect right blind spot",
       "Merge cleanly around hazard without crossing solid line",
+    ],
+  },
+  {
+    id: "cbd-tram-box",
+    title: "CBD Traffic Lights & Zebra Crossing",
+    shortTitle: "CBD Lights",
+    badge: "ROUTE 7",
+    difficulty: "Intermediate",
+    speedLimitLabel: "50 km/h",
+    description:
+      "Navigate a busy Australian CBD corridor: obey the Stop line, wait cleanly at the traffic lights, and yield to pedestrians on the Zebra Crossing.",
+    checklist: [
+      "Hold 0 km/h behind STOP line for >= 1.5s",
+      "Wait for Green at Victoria Ave traffic lights",
+      "Check Mirror (M) & Head Check (Space/H) around van",
+      "Stop cleanly for Zebra Crossing pedestrian",
+    ],
+  },
+  {
+    id: "highway-merge",
+    title: "Freeway Entry & High-Speed Merge",
+    shortTitle: "Highway Merge",
+    badge: "ROUTE 8",
+    difficulty: "High Risk",
+    speedLimitLabel: "80 km/h",
+    description:
+      "Build speed smoothly on the arterial approach, drop cleanly to 40 km/h in the school zone, and execute a confident Mirror-Signal-Head-Check merge.",
+    checklist: [
+      "Maintain smooth lane discipline at higher speed",
+      "Slow to <= 40 km/h before the School Zone",
+      "Mirror (M) -> Right Signal (E) -> Head Check (Space)",
+      "Finish cleanly inside the North Exam Ave gate",
+    ],
+  },
+  {
+    id: "coastal-hills",
+    title: "Coastal Loop & Roundabout Exit",
+    shortTitle: "Coastal Loop",
+    badge: "ROUTE 9",
+    difficulty: "Intermediate",
+    speedLimitLabel: "60 km/h",
+    description:
+      "Follow the coastal arterial into the clockwise roundabout, yield to right-side traffic, and exit smoothly toward the northern bay.",
+    checklist: [
+      "Check Mirror (M) before slowing for intersections",
+      "Yield to circulating roundabout traffic on your right",
+      "Signal Left (Q) when exiting the roundabout",
+      "Cross the North Finish Arch cleanly",
+    ],
+  },
+  {
+    id: "rainy-night-pda",
+    title: "Wet-Weather Night PDA Circuit",
+    shortTitle: "Night Wet PDA",
+    badge: "ROUTE 10",
+    difficulty: "High Risk",
+    speedLimitLabel: "50 → 40 km/h",
+    description:
+      "Complete the full 4-checkpoint PDA circuit with extra caution on wet night roads: earlier braking, full Stop holds, and vigilant pedestrian checks.",
+    checklist: [
+      "Brake early before the STOP line in wet conditions",
+      "Drop to <= 40 km/h before the School Zone",
+      "Head Check (Space/H) before merging around van",
+      "Yield completely at Zebra Crossing before Finish",
+    ],
+  },
+  {
+    id: "hospital-zone",
+    title: "40 km/h Hospital Precinct & Give Way",
+    shortTitle: "Hospital Zone",
+    badge: "ROUTE 11",
+    difficulty: "Core PDA",
+    speedLimitLabel: "40 km/h",
+    description:
+      "Low-speed precision PDA route through a 40 km/h hospital precinct: strict speed compliance, Mirror-Signal checks, and Zebra Crossing safety.",
+    checklist: [
+      "Keep speed <= 40 km/h through the precinct",
+      "Signal Left (Q) & Right (E) at every turn",
+      "Head Check (Space/H) before passing parked van",
+      "Stop for pedestrian at Zebra Crossing",
+    ],
+  },
+  {
+    id: "express-mock",
+    title: "Express Urban PDA Assessment",
+    shortTitle: "Express Mock",
+    badge: "ROUTE 12",
+    difficulty: "Full Test",
+    speedLimitLabel: "60 → 40 km/h",
+    description:
+      "Fast-paced urban PDA assessment starting from Victoria Ave: School Zone speed drop, clockwise roundabout, van merge, and Zebra Crossing finish.",
+    checklist: [
+      "Slow to <= 40 km/h before the School Zone",
+      "Navigate clockwise roundabout smoothly",
+      "Mirror -> Signal -> Head Check around van",
+      "Yield at Zebra Crossing into Finish Bay",
     ],
   },
 ];

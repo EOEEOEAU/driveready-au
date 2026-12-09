@@ -866,6 +866,17 @@ const SEED_ACCOUNTS: RegisteredAccount[] = [
     instructorLicenceNo: "WA-DI-48291",
     createdAt: "2026-10-01T08:00:00.000Z",
   },
+  {
+    id: "acc-test-qa",
+    role: "student",
+    name: "QA Test Driver",
+    email: "test@driveready.au",
+    password: "Test1234!",
+    stateCode: "WA",
+    knowledgeLevel: "ready-for-test",
+    studentId: "stu-qa-test",
+    createdAt: "2026-12-08T08:00:00.000Z",
+  },
 ];
 
 export const DEFAULT_LOCAL_STATE: LocalDriveReadyState = {
@@ -2131,11 +2142,24 @@ export const driveReadyRepo = {
       loggedInAt: new Date().toISOString(),
     };
 
+    const isTestUnrestricted = found.email.toLowerCase() === "test@driveready.au";
     const updated: LocalDriveReadyState = {
       ...current,
       authUser,
       activeStudentId: found.studentId ?? current.activeStudentId,
       selectedState: found.stateCode ?? current.selectedState,
+      ...(isTestUnrestricted
+        ? {
+            simSubscriptionActive: true,
+            simSubscriptionPlan: "QA Unrestricted Testing Account",
+            trainerSubscriptionActive: true,
+            trainerSubscriptionPlan: "QA Unrestricted Testing Account",
+            simTrialRemainingSec: 999999,
+            trainerTrialRemainingSec: 999999,
+            globalTrialRemainingSec: 999999,
+            globalTrialCooldownUntil: null,
+          }
+        : {}),
     };
     writeLocalState(updated);
     return { ok: true, state: updated };
@@ -2143,6 +2167,9 @@ export const driveReadyRepo = {
 
   consumeSimTrialSeconds(seconds = 1): LocalDriveReadyState {
     const current = readLocalState();
+    if (current.authUser?.email?.toLowerCase() === "test@driveready.au") {
+      return current;
+    }
     const nextSec = Math.max(0, current.simTrialRemainingSec - seconds);
     if (nextSec === current.simTrialRemainingSec) return current;
     const updated: LocalDriveReadyState = {
@@ -2160,6 +2187,9 @@ export const driveReadyRepo = {
 
   consumeTrainerTrialSeconds(seconds = 1): LocalDriveReadyState {
     const current = readLocalState();
+    if (current.authUser?.email?.toLowerCase() === "test@driveready.au") {
+      return current;
+    }
     const nextSec = Math.max(0, current.trainerTrialRemainingSec - seconds);
     if (nextSec === current.trainerTrialRemainingSec) return current;
     const updated: LocalDriveReadyState = {
@@ -2177,6 +2207,14 @@ export const driveReadyRepo = {
 
   getGlobalTrialStatus(): GlobalTrialStatus {
     const current = readLocalState();
+    if (current.authUser?.email?.toLowerCase() === "test@driveready.au") {
+      return {
+        isCooldown: false,
+        remainingSec: 999999,
+        cooldownRemainingSec: 0,
+        cooldownUntil: null,
+      };
+    }
     const now = Date.now();
     if (current.globalTrialCooldownUntil) {
       const unlockAt = new Date(current.globalTrialCooldownUntil).getTime();
@@ -2231,6 +2269,14 @@ export const driveReadyRepo = {
 
   tickGlobalTrial(): GlobalTrialStatus {
     const current = readLocalState();
+    if (current.authUser?.email?.toLowerCase() === "test@driveready.au") {
+      return {
+        isCooldown: false,
+        remainingSec: 999999,
+        cooldownRemainingSec: 0,
+        cooldownUntil: null,
+      };
+    }
     const now = Date.now();
 
     if (current.globalTrialCooldownUntil) {
