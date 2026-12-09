@@ -5,7 +5,7 @@ Saved in App Store Connect: a factual seven-part preparation note with outstandi
 Source branch: fix/app-review-readiness
 Draft PR: https://github.com/EOEEOEAU/driveready-au/pull/1
 
-Implemented in source (not deployed):
+Implemented and deployed to the web app (native bridge included in uploaded build 4):
 - Account page with permanent-deletion confirmation and subscription cancellation disclosure.
 - Authenticated Netlify Identity deletion with same-origin protection.
 - Apple reauthentication, server identity verification and token revocation.
@@ -19,8 +19,16 @@ Local UI checks confirmed learner/trainer sample routing, sample sign-out and th
 Deployment dependencies:
 1. Apple key configuration is complete. The owner registered/downloaded DriveReady Account Deletion (4A56228G2V), scoped to au.driveready.app. Its P-256 private key was validated and copied into ignored .local storage. APPLE_SIGN_IN_TEAM_ID, APPLE_SIGN_IN_KEY_ID and APPLE_SIGN_IN_PRIVATE_KEY were set as Netlify production/function-only secrets, and all three remote variable names were verified without exposing their values. A deployment and real-device reauthentication/deletion test are still required.
 2. Source reconciliation is complete: a later GitHub fetch retrieved main through c2f9b2e, including Driving3DSimulator, 20 HPT scenarios, 12 road routes, promo video and mobile fixes. These updates were merged with the review changes; the newer dashboard/onboarding and simulator code are preserved. Netlify deployment remains a separate step from updating GitHub.
-3. All four real subscriptions exist but remain Prepare for Submission; include them in the final app review and verify purchase/restore/entitlement flows.
+3. All four real subscriptions exist. The group and learner/instructor products were added to a draft review submission; the browser session expired while adding the final school product, so verify the draft contains all four and the group before submitting. Purchase/restore/entitlement flows still require physical-device verification.
 4. User has an iPhone only. Record final candidate on physical iPhone running the latest public OS, beginning with launch, including registration/login, learner/trainer main flow, paid content and deletion. iPad QA remains outstanding while iPad is supported.
 5. Verify real provider deletion and native purchases after server configuration. Local tests do not establish those live integrations work.
 
 Do not claim physical QA or resubmit until the remaining dependencies are resolved.
+
+Deployment update — 9 December 2026
+- Web production deploy 6b18b9c0eb9456a38b658569 is live at https://drivereadyau.netlify.app.
+- Production smoke checks passed: /account and /login return 200; deletion rejects GET with 405, cross-origin POST with 403, and unauthenticated same-origin POST with 401.
+- Native 1.0.0 build 4 uploaded successfully using API-authenticated IPA publishing: https://github.com/EOEEOEAU/driveready-au/actions/runs/48212715310
+- The first Xcode direct-upload attempt failed with expired account credentials; the workflow now exports an IPA and uploads through the App Store Connect API tool.
+- Immediately after upload, build 4 was not yet discoverable through the builds API; Apple processing/discovery still pending. Build 3 remains in internal beta testing.
+- No final App Review resubmission was made. Apple browser authentication and the requested physical-device recording/QA remain outstanding.
