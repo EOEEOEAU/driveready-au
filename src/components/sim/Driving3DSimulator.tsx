@@ -10,6 +10,8 @@ import {
   ArrowUp,
   Camera,
   Eye,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   RotateCcw,
@@ -978,6 +980,56 @@ export function Driving3DSimulator({
   } | null>(null);
 
   const keysRef = useRef({ gas: false, brake: false, left: false, right: false });
+  const shellRef = useRef<HTMLDivElement>(null);
+  const [immersive, setImmersive] = useState(false);
+  const [pressedControls, setPressedControls] = useState<Set<string>>(new Set());
+  const touchPointers = useRef(new Map<number, "gas" | "brake" | "left" | "right">());
+  const releaseControls = useCallback(() => {
+    keysRef.current = { gas: false, brake: false, left: false, right: false };
+    touchPointers.current.clear();
+    setPressedControls(new Set());
+  }, []);
+
+  const toggleImmersive = async () => {
+    releaseControls();
+    if (immersive) {
+      setImmersive(false);
+      if (document.fullscreenElement === shellRef.current) await document.exitFullscreen().catch(() => {});
+    } else {
+      // iPhone Safari/WKWebView may not support element fullscreen: the fixed
+      // immersive layout remains usable even when the browser rejects it.
+      setImmersive(true);
+      await shellRef.current?.requestFullscreen?.().catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    const blur = () => releaseControls();
+    const visibility = () => { if (document.hidden) releaseControls(); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setImmersive(false); releaseControls(); } };
+    const fullscreen = () => { if (!document.fullscreenElement) { setImmersive(false); releaseControls(); } };
+    window.addEventListener("blur", blur);
+    window.addEventListener("keydown", escape);
+    document.addEventListener("visibilitychange", visibility);
+    document.addEventListener("fullscreenchange", fullscreen);
+    return () => {
+      window.removeEventListener("blur", blur);
+      window.removeEventListener("keydown", escape);
+      document.removeEventListener("visibilitychange", visibility);
+      document.removeEventListener("fullscreenchange", fullscreen);
+    };
+  }, [releaseControls]);
+
+  useEffect(() => {
+    if (!immersive) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previous; };
+  }, [immersive]);
+
+  useEffect(() => {
+    if (userPaused || activeTutorial || runState !== "running") releaseControls();
+  }, [userPaused, activeTutorial, runState, releaseControls]);
 
   const scenarioMeta =
     SIM_SCENARIOS.find((s) => s.id === scenarioId) ?? SIM_SCENARIOS[0];
@@ -1345,6 +1397,8 @@ export function Driving3DSimulator({
       renderer.setSize(w, h);
     };
     window.addEventListener("resize", onResize);
+    const resizeObserver = new ResizeObserver(onResize);
+    resizeObserver.observe(container);
 
     // Dynamic Sky Dome & Drifting Clouds per SceneTheme
     const skyDome = new THREE.Mesh(
@@ -3362,13 +3416,18 @@ export function Driving3DSimulator({
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", onResize);
+      resizeObserver.disconnect();
       renderer.dispose();
     };
   }, [scenarioId, isParkingScenario, scenarioMeta.shortTitle, scenarioMeta.title, sceneTheme, onRunComplete]);
 
   const bindHold = (control: "gas" | "brake" | "left" | "right") => ({
+    "aria-pressed": pressedControls.has(control),
     onPointerDown: (e: React.PointerEvent) => {
       e.preventDefault();
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      touchPointers.current.set(e.pointerId, control);
+      setPressedControls(new Set(touchPointers.current.values()));
       if (
         runStateRef.current === "ready" &&
         (control === "gas" || control === "brake")
@@ -3379,19 +3438,30 @@ export function Driving3DSimulator({
       }
       keysRef.current[control] = true;
     },
-    onPointerUp: () => {
-      keysRef.current[control] = false;
-    },
-    onPointerLeave: () => {
-      keysRef.current[control] = false;
-    },
-    onPointerCancel: () => {
-      keysRef.current[control] = false;
-    },
+    onPointerUp: (e: React.PointerEvent) => releasePointer(e.pointerId, control),
+    onPointerCancel: (e: React.PointerEvent) => releasePointer(e.pointerId, control),
+    onLostPointerCapture: (e: React.PointerEvent) => releasePointer(e.pointerId, control),
   });
 
+  function releasePointer(pointerId: number, control: "gas" | "brake" | "left" | "right") {
+    touchPointers.current.delete(pointerId);
+    keysRef.current[control] = [...touchPointers.current.values()].includes(control);
+    setPressedControls(new Set(touchPointers.current.values()));
+  }
+
   return (
-    <div className="space-y-2.5">
+    <div ref={shellRef} className={`driving-shell ${immersive ? "driving-shell--immersive" : ""}`}>
+      <div className="driving-playbar">
+        <div><strong>{scenarioMeta.shortTitle}</strong><span className="driving-rotate-hint">Rotate your phone for a wider view</span></div>
+        <div className="flex items-center gap-2">
+          {immersive && <button type="button" aria-label="Restart drive" onClick={() => { releaseControls(); resetWorld(true); }} className="driving-mode-button"><RotateCcw size={17} /></button>}
+          {immersive && <button type="button" aria-label={userPaused ? "Resume drive" : "Pause drive"} onClick={() => { releaseControls(); setUserPaused((p) => !p); }} className="driving-mode-button">{userPaused ? <Play size={17} /> : <Pause size={17} />}</button>}
+          <button type="button" onClick={toggleImmersive} className="driving-mode-button" aria-label={immersive ? "Exit full screen" : "Enter full screen"}>
+            {immersive ? <Minimize2 size={17} /> : <Maximize2 size={17} />}<span>{immersive ? "Exit" : "Full screen"}</span>
+          </button>
+        </div>
+      </div>
+      <div className="driving-assessor">
       <AssessorHUD
         telemetry={telemetry}
         snapshot={snapshot}
@@ -3403,9 +3473,10 @@ export function Driving3DSimulator({
         onRestart={() => resetWorld(true)}
         onNextScenario={onNextScenario}
       />
+      </div>
 
       {/* Responsive Quick Controls Bar (Outside 3D Viewport so it never overlaps mirrors on iPhone) */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-slate-800 bg-road-card px-2.5 py-1.5">
+      <div className="driving-settings flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-slate-800 bg-road-card px-2.5 py-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -3511,8 +3582,29 @@ export function Driving3DSimulator({
       </div>
 
       {/* 3D WebGL Driving & Parking Viewport */}
-      <div className="relative h-[340px] w-full overflow-hidden rounded-2xl border-2 border-slate-700 bg-slate-950 shadow-2xl sm:h-[460px]">
+      <div className="driving-viewport relative w-full overflow-hidden rounded-2xl border-2 border-slate-700 bg-slate-950 shadow-2xl">
         <div ref={mountRef} className="h-full w-full touch-none select-none" />
+
+        <div className="driving-touch-hud" aria-label="Driving telemetry">
+          <span><b>{Math.round(telemetry.speedKmh)}</b> km/h</span><span>LIMIT <b>{telemetry.speedLimitKmh}</b></span><span>{gear} · {Math.ceil(telemetry.timeLeftSec ?? 0)}s</span>
+        </div>
+        <div className="driving-touch-controls" aria-label="Touch driving controls">
+          <div className="driving-aux-controls">
+            <button type="button" aria-label="Left indicator" aria-pressed={activeIndicator === "left"} onClick={() => toggleIndicator("left")}>◀ Signal</button>
+            <button type="button" aria-label="Check rear mirror" onClick={() => triggerHeadZoneCheck("rear-mirror", "key")}>Mirror</button>
+            <button type="button" aria-label="Check blind spot" onClick={() => triggerHeadZoneCheck("blind-spot-right", "key")}>Head check</button>
+            <button type="button" aria-label="Right indicator" aria-pressed={activeIndicator === "right"} onClick={() => toggleIndicator("right")}>Signal ▶</button>
+          </div>
+          <div className="driving-steering-pad">
+            <button type="button" aria-label="Steer left" {...bindHold("left")}><ArrowLeft /><span>LEFT</span></button>
+            <button type="button" aria-label="Steer right" {...bindHold("right")}><ArrowRight /><span>RIGHT</span></button>
+          </div>
+          <div className="driving-pedal-pad">
+            <button type="button" className="driving-gear" aria-label={`Gear ${gear}; change gear`} onClick={toggleGear}>{gear}<span>GEAR</span></button>
+            <button type="button" className="driving-brake" aria-label="Brake or reverse" {...bindHold("brake")}><span className="driving-pedal-grooves" /><span>BRAKE</span></button>
+            <button type="button" className="driving-gas" aria-label={gear === "R" ? "Accelerate in reverse" : "Accelerate"} {...bindHold("gas")}><span className="driving-pedal-grooves" /><span>{gear === "R" ? "REVERSE" : "GAS"}</span></button>
+          </div>
+        </div>
 
         {/* GTA-Style Red Impact Vignette Flash */}
         {impactFlash && (
@@ -3591,7 +3683,7 @@ export function Driving3DSimulator({
         {/* Left-Hand Side Trainer (Practical) / Examiner (Exam) Order & Reminder Card */}
         {runState === "running" && (
           <div
-            className={`pointer-events-none absolute left-2.5 z-10 flex max-w-xs items-center gap-2 rounded-2xl border px-3 py-2 text-[11px] shadow-lg backdrop-blur sm:max-w-sm ${
+            className={`driving-coach pointer-events-none absolute left-2.5 z-10 flex max-w-xs items-center gap-2 rounded-2xl border px-3 py-2 text-[11px] shadow-lg backdrop-blur sm:max-w-sm ${
               parkingSensor ? "bottom-14" : "bottom-2.5"
             } ${
               gameLevel === "beginner"
@@ -3621,7 +3713,7 @@ export function Driving3DSimulator({
 
         {/* Live Australian Mini-Map & Route Radar (Shows Entire Map + Route to Go!) */}
         {!isParkingScenario && runState === "running" && (
-          <div className="pointer-events-none absolute right-2.5 bottom-2.5 z-10 rounded-xl border border-slate-600/90 bg-slate-950/90 p-1.5 shadow-xl backdrop-blur">
+          <div className="driving-route-map pointer-events-none absolute right-2.5 bottom-2.5 z-10 rounded-xl border border-slate-600/90 bg-slate-950/90 p-1.5 shadow-xl backdrop-blur">
             <div className="mb-0.5 flex items-center justify-between px-1 font-mono text-[8px] font-black text-sky-300">
               <span>AU ROUTE MAP</span>
               <span>GPS</span>
@@ -3686,7 +3778,7 @@ export function Driving3DSimulator({
 
         {/* Live Parking Sensor Radar HUD during Parking Exercises */}
         {parkingSensor && runState === "running" && (
-          <div className="absolute bottom-2.5 left-2.5 z-10 rounded-xl border border-slate-700 bg-slate-950/90 px-3 py-2 text-[11px] backdrop-blur">
+          <div className="driving-parking-radar absolute bottom-2.5 left-2.5 z-10 rounded-xl border border-slate-700 bg-slate-950/90 px-3 py-2 text-[11px] backdrop-blur">
             <div className="flex items-center gap-3 font-mono font-black">
               <span
                 className={
@@ -3715,7 +3807,7 @@ export function Driving3DSimulator({
 
         {/* Interactive Pause-and-Teach Coaching Card (邊玩邊停教學) */}
         {activeTutorial && runState === "running" && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]">
+          <div className="driving-tutorial-overlay absolute inset-0 z-30 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]">
             <div className="w-full max-w-md rounded-2xl border-2 border-amber-400 bg-slate-900/95 p-4 text-left shadow-2xl">
               <span className="inline-block rounded-full border border-amber-400/40 bg-amber-400/15 px-2.5 py-0.5 font-mono text-[10px] font-black text-amber-300">
                 {activeTutorial.badge}
@@ -3765,14 +3857,14 @@ export function Driving3DSimulator({
         )}
 
         {runState === "ready" && (
-          <div className="absolute inset-0 z-30 flex flex-col items-center justify-start overflow-y-auto bg-slate-950/85 p-4 text-center backdrop-blur-[2px] sm:justify-center sm:p-6">
+          <div className="driving-start-overlay absolute inset-0 z-30 flex flex-col items-center justify-start overflow-y-auto bg-slate-950/85 p-4 text-center backdrop-blur-[2px] sm:justify-center sm:p-6">
             <span className="rounded-full border border-lplate/40 bg-lplate/15 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-lplate sm:text-[11px]">
               {scenarioMeta.badge} · 3D DRIVING LAB
             </span>
             <h2 className="mt-2 text-lg font-black text-white sm:text-2xl">
               {scenarioMeta.title}
             </h2>
-            <p className="mt-1.5 max-w-md text-[11px] leading-relaxed text-slate-300 sm:text-xs">
+            <p className="driving-start-description mt-1.5 max-w-md text-[11px] leading-relaxed text-slate-300 sm:text-xs">
               {scenarioMeta.description}
             </p>
 
@@ -3853,15 +3945,23 @@ export function Driving3DSimulator({
                 Start + Head Movement Cam
               </Button>
             </div>
-            <p className="mt-3 font-mono text-[10px] text-slate-400 sm:text-[11px]">
+            <p className="driving-mobile-help mt-3 text-xs text-slate-300">Hold GAS with your right thumb and steer with your left. Tap D / R to change gear. Release the pedals to slow down.</p>
+            <p className="driving-keyboard-help mt-3 font-mono text-[10px] text-slate-400 sm:text-[11px]">
               W/S/A/D = Drive · Q/E = Turn Signals · M/H or Head Cam = Mirror &amp; Blind-Spot Checks · R = Gear · C = View
             </p>
+          </div>
+        )}
+        {immersive && (runState === "passed" || runState === "failed") && (
+          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-slate-950/85 p-4 text-center">
+            <h2 className="text-2xl font-black text-white">{runState === "passed" ? "Drive complete" : "Try again"}</h2>
+            <p className="text-slate-200">Score: {snapshot.overallScore} / 100</p>
+            <div className="flex gap-3"><Button onClick={() => resetWorld(true)}>Drive again</Button><Button variant="secondary" onClick={toggleImmersive}>View results</Button></div>
           </div>
         )}
       </div>
 
       {/* Mobile & Desktop 3D Controls: Left, Right, Stop, Gas, Gear D/R, Restart */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-800 bg-road-card p-2.5">
+      <div className="driving-desktop-controls flex flex-wrap items-center gap-2 rounded-2xl border border-slate-800 bg-road-card p-2.5">
         <div className="grid flex-1 grid-cols-2 gap-2 sm:flex sm:items-center">
           <div className="flex flex-1 items-center gap-2">
             <button

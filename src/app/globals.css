@@ -41,6 +41,74 @@
   background-size: 20px 20px;
 }
 
+/* Immersive driving keeps the same WebGL canvas mounted when entering/exiting. */
+.driving-shell { --drive-pad: 64px; display: flex; flex-direction: column; gap: 10px; }
+.driving-playbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #e2e8f0; font-size: 12px; }
+.driving-playbar strong { display: block; }
+.driving-mode-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 8px 12px; border: 1px solid #475569; border-radius: 12px; background: #0f172a; color: #fff; font-weight: 800; }
+.driving-mode-button:focus-visible, .driving-touch-controls button:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+.driving-rotate-hint { display: none; color: #94a3b8; font-size: 10px; }
+.driving-viewport { height: 460px; min-height: 0; flex-shrink: 0; }
+.driving-touch-controls, .driving-touch-hud { display: none; }
+.driving-shell--immersive { position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100dvh; margin: 0 !important; padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); background: #020617; gap: 5px; overscroll-behavior: none; }
+.driving-mobile-help { display: none; }
+.driving-shell--immersive .driving-playbar { flex-shrink: 0; }
+.driving-shell--immersive .driving-assessor, .driving-shell--immersive .driving-settings, .driving-shell--immersive .driving-desktop-controls { display: none; }
+.driving-shell--immersive .driving-viewport { flex: 1; height: auto; border-radius: 12px; }
+.driving-shell--immersive .driving-touch-hud { display: flex; }
+.driving-touch-hud { position: absolute; top: 8px; left: 8px; z-index: 15; align-items: center; gap: 10px; padding: 6px 9px; border-radius: 10px; background: #020617d9; color: #f8fafc; font-size: 10px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.driving-touch-hud b { font-size: 16px; }
+.driving-touch-controls { position: absolute; inset: 0; z-index: 20; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.driving-touch-controls button { pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; border: 1px solid #94a3b87a; background: linear-gradient(155deg,#1e293bd9,#020617db); color: #f1f5f9; box-shadow: inset 0 1px 0 #ffffff26, 0 4px 12px #0005; font-size: 10px; font-weight: 900; }
+.driving-touch-controls button[aria-pressed="true"] { background: #facc15e8; color: #0f172a; border-color: #fef08a; box-shadow: 0 0 20px #facc1540; transform: translateY(2px); }
+.driving-steering-pad { position: absolute; left: 12px; bottom: 14px; display: flex; gap: 8px; }
+.driving-steering-pad button { width: var(--drive-pad); height: var(--drive-pad); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 20px; }
+.driving-steering-pad svg { width: 28px; height: 28px; }
+.driving-pedal-pad { position: absolute; right: 12px; bottom: 14px; display: flex; align-items: end; gap: 9px; }
+.driving-pedal-pad button { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 7px; border-radius: 14px; }
+.driving-pedal-pad .driving-gear { width: 40px; height: 50px; font-size: 20px; margin-bottom: 8px; }
+.driving-gear span { font-size: 8px; }
+.driving-pedal-pad .driving-brake { width: 56px; height: 70px; border-color: #fb7185a6; color: #fecdd3; }
+.driving-pedal-pad .driving-gas { width: 58px; height: 92px; border-color: #34d399a6; color: #a7f3d0; }
+.driving-pedal-pad .driving-gas[aria-pressed="true"] { background: #059669; color: white; }
+.driving-pedal-pad .driving-brake[aria-pressed="true"] { background: #be123c; color: white; }
+.driving-pedal-grooves { display: block; width: 55%; height: 25px; border-radius: 3px; background: repeating-linear-gradient(0deg,transparent 0 5px,#94a3b866 5px 8px); }
+.driving-aux-controls { position: absolute; bottom: 118px; left: 50%; transform: translateX(-50%); display: flex; gap: 5px; white-space: nowrap; }
+.driving-aux-controls button { min-height: 42px; padding: 6px 9px; border-radius: 12px; font-size: 10px; }
+@media (max-width: 900px), (pointer: coarse) {
+  .driving-touch-controls, .driving-touch-hud { display: flex; }
+  .driving-desktop-controls { display: none; }
+  .driving-viewport { height: clamp(420px, 67svh, 620px); }
+  .driving-route-map { top: 105px; bottom: auto; transform: scale(.6); transform-origin: top right; }
+  .driving-parking-radar { bottom: 170px; max-width: calc(100% - 20px); padding: 5px 8px; font-size: 9px; }
+  .driving-coach { bottom: 170px !important; left: 50% !important; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 5px 8px; font-size: 10px; }
+  .driving-touch-hud { top: 105px; gap: 7px; }
+  .driving-tutorial-overlay > div { max-height: 100%; overflow-y: auto; }
+  .driving-mobile-help { display: block; }
+  .driving-keyboard-help { display: none; }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  .driving-rotate-hint { display: block; }
+  .driving-shell { --drive-pad: 56px; }
+  .driving-steering-pad { left: 8px; gap: 5px; }
+  .driving-pedal-pad { right: 8px; gap: 5px; }
+  .driving-pedal-pad .driving-brake { width: 48px; }
+  .driving-pedal-pad .driving-gas { width: 48px; }
+  .driving-pedal-pad .driving-gear { width: 34px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .driving-shell--immersive { --drive-pad: 60px; }
+  .driving-shell--immersive .driving-playbar { font-size: 11px; }
+  .driving-shell--immersive .driving-mode-button { min-height: 36px; padding: 5px 9px; }
+  .driving-aux-controls { bottom: 12px; }
+  .driving-aux-controls button { max-width: 68px; white-space: normal; padding: 5px 7px; }
+  .driving-steering-pad, .driving-pedal-pad { bottom: 10px; }
+  .driving-parking-radar { bottom: 110px; }
+  .driving-coach { bottom: 110px !important; max-width: 50%; }
+  .driving-shell--immersive .driving-start-overlay { justify-content: flex-start; padding: 10px; }
+  .driving-shell--immersive .driving-start-description { display: none; }
+}
+
 /* Hide Netlify deploy preview / drawer floating logo badge */
 [data-netlify-drawer],
 #netlify-drawer,
