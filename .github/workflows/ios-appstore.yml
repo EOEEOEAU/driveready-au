@@ -59,9 +59,9 @@ jobs:
           xcode-project use-profiles \
             --project ios/DriveReadyAU/DriveReadyAU.xcodeproj \
             --export-options-plist ios/DriveReadyAU/ExportOptions.generated.plist \
-            --custom-export-options '{"destination":"upload","manageAppVersionAndBuildNumber":false}'
+            --custom-export-options '{"destination":"export","manageAppVersionAndBuildNumber":false}'
 
-      - name: Archive and upload to App Store Connect
+      - name: Archive and export signed IPA
         working-directory: ios/DriveReadyAU
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -83,3 +83,10 @@ jobs:
             -authenticationKeyPath "$HOME/.private_keys/AuthKey_${ASC_KEY_ID}.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Upload IPA with App Store Connect API authentication
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.ASC_KEY_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: app-store-connect publish --path 'ios/DriveReadyAU/build/export/*.ipa' --altool-retries 3
