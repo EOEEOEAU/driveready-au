@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { speakTrainer, stopTrainerVoice } from "@/lib/trainerVoice";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
@@ -9,6 +10,8 @@ import {
   ArrowRight,
   ArrowUp,
   Camera,
+  Volume2,
+  VolumeX,
   Eye,
   Maximize2,
   Minimize2,
@@ -1038,6 +1041,7 @@ export function Driving3DSimulator({
   }, [immersive]);
 
   const startDrive = () => {
+    if (!muted) speakTrainer("Ready. Drive in the left lane and follow my instructions.");
     if (!immersive) void toggleImmersive();
     resetWorld(true);
   };
@@ -1202,7 +1206,31 @@ export function Driving3DSimulator({
 
   useEffect(() => {
     soundRef.current.setMuted(muted);
-  }, [muted]);
+    if (muted || userPaused || activeTutorial || runState !== "running") {
+      soundRef.current.stopEngine();
+    } else {
+      soundRef.current.startEngine();
+    }
+  }, [muted, userPaused, activeTutorial, runState]);
+
+  useEffect(() => {
+    if (muted || userPaused || activeTutorial || runState !== "running") {
+      stopTrainerVoice();
+      return;
+    }
+    const timer = window.setTimeout(() => speakTrainer(telemetry.statusHint), 700);
+    return () => { window.clearTimeout(timer); stopTrainerVoice(); };
+  }, [telemetry.statusHint, muted, userPaused, activeTutorial, runState]);
+
+  const toggleSound = () => {
+    const next = !muted;
+    soundRef.current.setMuted(next);
+    if (!next) {
+      soundRef.current.startEngine();
+      speakTrainer(telemetry.statusHint);
+    } else stopTrainerVoice();
+    setMuted(next);
+  };
 
   useEffect(() => {
     cameraModeRef.current = cameraMode;
@@ -3441,6 +3469,7 @@ export function Driving3DSimulator({
     "aria-pressed": pressedControls.has(control),
     onPointerDown: (e: React.PointerEvent) => {
       e.preventDefault();
+      if (!muted && !userPaused && !activeTutorial) soundRef.current.startEngine();
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       touchPointers.current.set(e.pointerId, control);
       setPressedControls(new Set(touchPointers.current.values()));
@@ -3468,8 +3497,10 @@ export function Driving3DSimulator({
   return (
     <div ref={shellRef} className={`driving-shell ${immersive ? "driving-shell--immersive" : ""}`}>
       <div className="driving-playbar">
-        <div><strong>{scenarioMeta.shortTitle}</strong><span className="driving-rotate-hint">Rotate your phone for a wider view</span></div>
+        <div className="driving-playbar-title"><strong>{scenarioMeta.shortTitle}</strong><span className="driving-rotate-hint">Rotate your phone for a wider view</span></div>
+        {immersive && runState === "running" && <p className="driving-coach-caption" title={telemetry.statusHint}>{telemetry.statusHint}</p>}
         <div className="flex items-center gap-2">
+          <button type="button" className="driving-mode-button" onClick={toggleSound} aria-label={muted ? "Turn game sound and trainer voice on" : "Mute game sound and trainer voice"} aria-pressed={!muted}>{muted ? <VolumeX size={17} /> : <Volume2 size={17} />}</button>
           {immersive && <button type="button" aria-label="Restart drive" onClick={() => { releaseControls(); resetWorld(true); }} className="driving-mode-button"><RotateCcw size={17} /></button>}
           {immersive && <button type="button" aria-label={userPaused ? "Resume drive" : "Pause drive"} onClick={() => { releaseControls(); setUserPaused((p) => !p); }} className="driving-mode-button">{userPaused ? <Play size={17} /> : <Pause size={17} />}</button>}
           <button type="button" onClick={toggleImmersive} className="driving-mode-button" aria-label={immersive ? "Exit full screen" : "Enter full screen"}>
@@ -3484,7 +3515,7 @@ export function Driving3DSimulator({
         runState={runState}
         muted={muted}
         handGestureEnabled={false}
-        onToggleMute={() => setMuted((m) => !m)}
+        onToggleMute={toggleSound}
         onToggleHandGesture={() => setHeadCamEnabled((v) => !v)}
         onRestart={() => resetWorld(true)}
         onNextScenario={onNextScenario}

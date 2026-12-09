@@ -52,6 +52,9 @@
 .driving-touch-controls, .driving-touch-hud { display: none; }
 .driving-shell--immersive { position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100dvh; margin: 0 !important; padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); background: #020617; gap: 5px; overscroll-behavior: none; }
 .driving-mobile-help { display: none; }
+.driving-shell--immersive .driving-coach { display: none; }
+.driving-playbar-title { flex-shrink: 0; }
+.driving-coach-caption { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fde68a; font-size: 11px; }
 body.driving-game-active [data-app-navigation] { display: none; }
 .driving-shell--immersive .driving-playbar { flex-shrink: 0; }
 .driving-shell--immersive .driving-assessor, .driving-shell--immersive .driving-settings, .driving-shell--immersive .driving-desktop-controls { display: none; }

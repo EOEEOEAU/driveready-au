@@ -1,4 +1,5 @@
 import SafariServices
+import AVFoundation
 import StoreKit
 import SwiftUI
 import UIKit
@@ -21,6 +22,7 @@ struct WebContainerView: UIViewRepresentable {
         config.userContentController.add(context.coordinator, name: "storeKit")
         config.userContentController.add(context.coordinator, name: "appleAuth")
         config.userContentController.add(context.coordinator, name: "gameMode")
+        config.userContentController.add(context.coordinator, name: "trainerVoice")
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.isOpaque = false
@@ -59,6 +61,7 @@ struct WebContainerView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         let storeKit: StoreKitManager
         let appleAuth = AppleSignInManager()
+        let trainerSpeech = AVSpeechSynthesizer()
         let onOpenPaywall: () -> Void
         let onGameMode: (Bool) -> Void
         weak var webView: WKWebView?
@@ -128,12 +131,34 @@ struct WebContainerView: UIViewRepresentable {
             guard message.frameInfo.isMainFrame,
                   message.frameInfo.securityOrigin.protocol == "https",
                   message.frameInfo.securityOrigin.host == "drivereadyau.netlify.app" else { return }
+            if message.name == "trainerVoice",
+               let body = message.body as? [String: Any],
+               let text = body["text"] as? String {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    self.trainerSpeech.stopSpeaking(at: .immediate)
+                    guard !text.isEmpty else { return }
+                    try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                    try? AVAudioSession.sharedInstance().setActive(true)
+                    let instruction = AVSpeechUtterance(string: text)
+                    instruction.voice = AVSpeechSynthesisVoice(language: "en-AU")
+                    instruction.rate = AVSpeechUtteranceDefaultSpeechRate * 0.95
+                    self.trainerSpeech.speak(instruction)
+                }
+                return
+            }
             if message.name == "gameMode",
                let body = message.body as? [String: Any],
                let active = body["active"] as? Bool {
                 DispatchQueue.main.async { [weak self] in
                     guard let self, let scene = self.webView?.window?.windowScene else { return }
                     AppDelegate.gameActive = active
+                    if active {
+                        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                        try? AVAudioSession.sharedInstance().setActive(true)
+                    } else {
+                        self.trainerSpeech.stopSpeaking(at: .immediate)
+                    }
                     self.onGameMode(active)
                     scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
                     scene.requestGeometryUpdate(.iOS(interfaceOrientations: active ? .landscape : .portrait))

@@ -42,7 +42,7 @@ export class DrivingSoundEngine {
       if (!this.ctx) {
         this.ctx = new AudioCtx();
       }
-      if (this.ctx.state === "suspended") {
+      if (this.ctx.state !== "running" && this.ctx.state !== "closed") {
         this.ctx.resume().catch(() => {});
       }
       return this.ctx;
@@ -79,7 +79,7 @@ export class DrivingSoundEngine {
 
       const masterGain = ctx.createGain();
       masterGain.gain.setValueAtTime(0.0001, now);
-      masterGain.gain.linearRampToValueAtTime(0.022, now + 0.25);
+      masterGain.gain.linearRampToValueAtTime(0.055, now + 0.25);
 
       subOsc.connect(filter);
       harmOsc.connect(harmGain);
@@ -156,7 +156,7 @@ export class DrivingSoundEngine {
 
       const baseFreq = 52 + rpmNorm * 68;
       const filterFreq = 185 + rpmNorm * 340;
-      const engGain = 0.016 + rpmNorm * 0.02;
+      const engGain = 0.045 + rpmNorm * 0.035;
 
       const now = this.ctx.currentTime;
       this.engineSubOsc.frequency.setTargetAtTime(baseFreq, now, 0.09);
