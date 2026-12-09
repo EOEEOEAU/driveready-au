@@ -45,7 +45,8 @@ export default function DashboardPage() {
     if (loaded.authUser?.knowledgeLevel === "ready-for-test") {
       setUnlockAllOverride(true);
     }
-    setHumanVerified(isSessionHumanVerified());
+    // The sample workspace is public, isolated data and needs no account verification.
+    setHumanVerified(loaded.authUser?.provider === "demo" || isSessionHumanVerified());
     setMounted(true);
   }, []);
 
