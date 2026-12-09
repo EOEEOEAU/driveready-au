@@ -222,6 +222,14 @@ function getScenarioConfig(id: RoadScenarioId): ScenarioConfig {
         schoolEndM: 325,
         parkedVanM: 225,
       };
+    default:
+      return {
+        totalLengthM: 640,
+        baseSpeedLimit: 50,
+        timeLimitSec: 95,
+        turns: [],
+        stopLineM: 105,
+      };
   }
 }
 
