@@ -32,3 +32,16 @@ Deployment update — 9 December 2026
 - The first Xcode direct-upload attempt failed with expired account credentials; the workflow now exports an IPA and uploads through the App Store Connect API tool.
 - Immediately after upload, build 4 was not yet discoverable through the builds API; Apple processing/discovery still pending. Build 3 remains in internal beta testing.
 - No final App Review resubmission was made. Apple browser authentication and the requested physical-device recording/QA remain outstanding.
+
+App Store resubmission — 9 December 2026, 12:23 PM Australia/Perth
+- Submitted iOS App 1.0, native 1.0.0 build 6, all four subscription products and the subscription group together.
+- Apple confirmed “6 Items Submitted”; every item is Waiting for Review.
+- Submission ID: 013f8493-6049-4276-a69b-44c48748720b
+- Review URL: https://appstoreconnect.apple.com/apps/6844089604/distribution/reviewsubmissions/details/013f8493-6049-4276-a69b-44c48748720b
+- Automatic release after approval is selected. This is submission, not public App Store approval/release.
+- Attached owner-supplied iPhone recording WhatsApp Video 2026-12-09 at 12.13.21.mp4 in App Review Information.
+- Saved seven-part reviewer notes and posted the same information to the prior review conversation. Notes explicitly describe recording limitations and do not claim full physical-device QA, latest OS verification or iPad QA.
+- Reviewer access: Explore learner / Explore trainer on login page, no credentials required for sample workspaces.
+- Production Netlify environment names confirmed no external AI provider or Supabase keys; reviewer notes describe fallback behaviour.
+- Listing copy updated from 2D to 3D and misleading “Official” practice exam/logbook wording removed.
+- Prior rejected review container a0bb5ea6-10c7-437d-86a3-33c8031b699a was cancelled after posting the response, so app build 6 could be combined with the subscription draft. The new combined submission above is active.
