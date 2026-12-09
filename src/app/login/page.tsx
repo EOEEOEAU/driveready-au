@@ -12,6 +12,7 @@ import {
   startNetlifyGoogleOAuth,
 } from "@/lib/googleAuth";
 import { HumanVerification } from "@/components/ui/HumanVerification";
+import { driveReadyRepo } from "@/lib/storage";
 
 function GoogleLogo() {
   return (
@@ -164,6 +165,16 @@ function LoginContent() {
       </div>
 
       {/* Public Onboarding Guide & Subscription Links */}
+      <section className="rounded-2xl border border-slate-800 p-4 text-sm text-slate-300">
+        <h2 className="font-bold text-white">Explore with sample data</h2>
+        <p className="mt-1 text-xs">No registration required. Sample records stay on this device. Paid features use the normal trial and subscription rules.</p>
+        <div className="mt-3 flex gap-3">
+          {(["student", "trainer"] as const).map((role) => <button key={role} type="button" className="rounded-lg border border-slate-600 px-3 py-2" onClick={() => {
+            driveReadyRepo.openSampleAccount(role);
+            window.location.assign(role === "trainer" ? "/trainer" : "/");
+          }}>Explore {role === "student" ? "learner" : "trainer"}</button>)}
+        </div>
+      </section>
       <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-center">
         <Link
           href="/guide"

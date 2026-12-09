@@ -9,8 +9,20 @@ final class AppleSignInManager: NSObject, ObservableObject,
 {
     var onAuthenticated: ((String, String, String) -> Void)?
     var onError: ((String) -> Void)?
+    var onDeletionAuthorized: ((String, String) -> Void)?
+    private var deletionUserId: String?
+
+    func authorizeDeletion(userId: String) {
+        deletionUserId = userId
+        performAuthorization()
+    }
 
     func startSignIn() {
+        deletionUserId = nil
+        performAuthorization()
+    }
+
+    private func performAuthorization() {
         let provider = ASAuthorizationAppleIDProvider()
         let request = provider.createRequest()
         request.requestedScopes = [.fullName, .email]
@@ -50,6 +62,17 @@ final class AppleSignInManager: NSObject, ObservableObject,
         let email = credential.email ?? "\(userId)@privaterelay.appleid.com"
 
         Task { @MainActor in
+            if let expectedUserId = self.deletionUserId {
+                self.deletionUserId = nil
+                guard expectedUserId == userId,
+                      let codeData = credential.authorizationCode,
+                      let code = String(data: codeData, encoding: .utf8) else {
+                    self.onError?("Please authorize deletion with the Apple Account used to create this account.")
+                    return
+                }
+                self.onDeletionAuthorized?(userId, code)
+                return
+            }
             self.onAuthenticated?(userId, name, email)
         }
     }

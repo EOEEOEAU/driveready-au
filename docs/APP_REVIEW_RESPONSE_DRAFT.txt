@@ -1,0 +1,40 @@
+DriveReady AU — Guideline 2.1 response preparation
+Status: DRAFT. Do not send or resubmit until the evidence and access checks below are complete.
+Reviewed source: iOS build 3 (1.0.0) and the current repository on 9 December 2026.
+
+1. Physical-device recording and QA
+Pending. The existing public student/trainer demo videos have not been verified as recordings of the submitted iOS build on physical devices running the latest OS. They must not be described as that evidence.
+Supply an actual recording beginning at the Home Screen, launching DriveReady AU, and demonstrating the flows in PHYSICAL_DEVICE_REVIEW_CHECKLIST.txt. Record device model, OS version, app build and test results.
+
+2. Purpose and audience
+DriveReady AU is an independent educational practice app for people preparing for Australian learner-driver theory and practical driving assessments, and for driving instructors supervising learners. It provides state-specific practice questions and explanations, mock exams, a personalised study plan, a 2D driving simulator, progress tracking, and a trainer portal with learner tasks, lesson records and logbook exports. It is supplementary practice, not an official licensing examination, accredited qualification, or guarantee of passing.
+
+3. Setup and access
+The submitted native iOS app loads https://drivereadyau.netlify.app in a WKWebView. Internet access is required to load the hosted app. The current sign-in screen offers Sign in with Apple on iOS and Google sign-in through Netlify Identity after a human-verification slider. Learners are directed to the dashboard, where they select an Australian state, use Study Plan, Theory Pool/mock exams, 2D Sim and My Trainer. Instructor accounts use Trainer Portal for learners, tasks, bookings and training records. Guide and Plans are available from the header. Camera access is optional for simulator gesture/head-check exercises; ordinary touch controls are also provided.
+No sample file is required. Reviewer access for BOTH roles must be verified before submission. Seed student/trainer passwords in repository data are NOT usable reviewer instructions because the current login screen has no password form. Do not send them as working credentials.
+
+4. External services/platforms
+Core delivery: Netlify hosting and server routes; Netlify Identity/Google OAuth for web account sign-in; Apple AuthenticationServices for native Sign in with Apple; Apple StoreKit 2/App Store for iOS subscriptions. Local learning state is stored in the webview's localStorage. Optional Supabase cloud persistence exists when configured. AI server code supports Google Gemini, Groq, OpenRouter, an OpenAI-compatible endpoint, or local Ollama/LM Studio, with rule-based fallback. Confirm the production-enabled provider(s) before sending a definitive list. Web checkout code separately supports Apple Pay with Stripe when configured; native iOS digital purchases use StoreKit. Camera processing is implemented on-device. No third-party driving-test credential is issued by the app.
+
+5. Regions
+The learning flow covers WA, NSW, VIC, QLD, SA, TAS, ACT and NT. Selecting a state changes the educational rules, mock-exam configuration and learning targets. These are intentional content differences, not location restrictions. Do not claim worldwide feature or purchase availability until App Store territory availability and subscription storefront availability have been checked.
+
+6. Regulatory/third-party material
+The app presents itself as an independent educational practice tool, not a government licensing authority or an accredited driving assessment provider. Source review found generated practice questions and programmatic road diagrams. The owner must confirm ownership/licences for all bundled and hosted assets and any third-party material before making an authorization declaration. No accreditation, licence, or authorization document has been supplied for this response.
+
+7. In-App Purchase
+Four auto-renewing product IDs are implemented:
+- au.driveready.student.monthly — Student Monthly Pro, monthly learner access.
+- au.driveready.student.quarterly — Test-Ready 3-Month Pass, three-month learner access.
+- au.driveready.trainer.monthly — Solo Instructor Pro, monthly trainer access.
+- au.driveready.trainer.school.monthly — Driving School Team, monthly trainer/school access.
+Source includes a five-minute feature trial with a 60-minute cooldown, purchase restoration, and subscription management. Verify all four real products, prices, entitlement behaviour and review-submission associations in App Store Connect; a local Products.storekit file is not proof of production product configuration. Displayed trainer prices differ between repository listing copy and the web payment catalog, so do not quote a price until confirmed against App Store Connect.
+
+Release blockers found during review
+- Missing verified physical-device QA recording.
+- No working reviewer access instructions for both account types have been verified.
+- No in-app account-deletion implementation was found. Privacy policy currently directs account-deletion requests to email support. Local sign-out or uninstalling is not full account deletion. Apple token revocation and provider/cloud data deletion must be implemented and tested for the actual account architecture.
+- Apple browser session expired while opening the rejected version. Sign-in is needed to save Notes, attach evidence, inspect subscription status and reply.
+- Production AI/backend configuration, rights statements and subscription metadata need verification.
+
+Do not state that device QA, account deletion, purchases, rights or reviewer credentials have been verified until those checks are actually complete.

@@ -151,6 +151,7 @@ export function AppNav() {
 
           {/* Right Auth Pill + Guide & Plans Links */}
           <div className="flex items-center gap-2">
+            {isSignedIn && <Link href="/account" className="text-xs font-bold text-slate-200">Account</Link>}
             <Link
               href="/guide"
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${

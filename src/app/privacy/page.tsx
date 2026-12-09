@@ -96,11 +96,13 @@ export default function PrivacyPolicyPage() {
             3. Account &amp; Data Deletion
           </h2>
           <p>
-            You may sign out and clear all locally stored learning data at any
-            time directly in the app or by uninstalling DriveReady AU. To
-            request permanent deletion of your account email record, contact{" "}
-            <strong className="text-lplate">support@driveready.au</strong> and
-            we will erase all associated records within 7 business days.
+            Open <Link href="/account" className="underline">Account → Delete my account</Link>{" "}
+            to permanently delete your profile and learning data. Apple accounts
+            require reauthentication so their authorization can be revoked. If
+            deletion cannot complete, the app reports an error and keeps local
+            data so you can retry. Deleting an account does not cancel an Apple
+            subscription; manage subscriptions separately in Apple Account Settings.
+            Sample workspaces can be removed with Delete sample data.
           </p>
         </section>
 

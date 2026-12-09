@@ -20,7 +20,7 @@ import {
 import { triggerIosSyncEntitlements } from "@/lib/applePayClient";
 import { Button } from "@/components/ui/Button";
 
-const PUBLIC_PATHS = ["/login", "/pricing", "/guide", "/privacy"];
+const PUBLIC_PATHS = ["/login", "/pricing", "/guide", "/privacy", "/account"];
 
 function formatCountdown(totalSec: number): string {
   const safe = Math.max(0, totalSec);
@@ -121,6 +121,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         const next = driveReadyRepo.loginOrSignUpWithGoogle({
           name: cleanName,
           email: cleanEmail,
+          provider: "apple",
+          appleUserId: payload.userId,
         });
         setAuthUser(next.authUser);
         setRedeemed(next.redeemedAccess);

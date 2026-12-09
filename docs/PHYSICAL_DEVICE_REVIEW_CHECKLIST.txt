@@ -1,0 +1,21 @@
+DriveReady AU — Physical-device recording and QA
+
+Use real supported iPhone and iPad hardware, running the latest public OS available for each device. Install the final candidate through TestFlight. Do not substitute a browser, simulator, rendered demo or generated video.
+
+For each device, record model, OS version, app version/build, date and pass/fail results. Use test accounts and test data; avoid exposing personal information or passwords in the recording.
+
+Recording sequence
+1. Start screen recording on the device Home Screen and launch DriveReady AU from its icon.
+2. Demonstrate account registration and login. Verify both learner and trainer access using documented reviewer access.
+3. Select a state; show dashboard and learning progress.
+4. Open Study Plan and generate/show a plan. Verify errors and AI fallback are handled.
+5. Complete practice questions and a mock exam; show answer explanations/results.
+6. Run the 2D simulator using touch controls. Show optional camera permission and the usable flow with permission denied.
+7. Show learner/trainer linking, tasks and training-record/logbook flows where implemented. Label seeded sample records clearly.
+8. Open Plans; show each applicable subscription, Apple's sandbox purchase sheet, unlocking paid features, Restore Purchases and Manage Subscriptions. Use TestFlight sandbox purchases; do not make a live purchase for this test.
+9. Demonstrate in-app account deletion, confirmation and successful completion; verify provider authorization and stored account data are removed. Show that cancellation of an Apple subscription is separately available and is not falsely claimed to happen through account deletion.
+10. Relaunch and confirm deleted data does not return. Check sign-out, normal relaunch, offline/error states and small-screen layout. Verify actual in-use screenshots match the app.
+
+If users can publish/share content with other users, demonstrate the actual reporting/blocking safeguards. If the final app only stores private learning records and has no public content posting, explain that exact scope instead of claiming safeguards that do not exist.
+
+Send the unaltered device recording or a downloadable review link, together with the completed device/build test details. The recording must demonstrate the final resubmission candidate, including any account-deletion fixes.

@@ -372,7 +372,8 @@ export interface AuthUser {
   role: UserRole;
   name: string;
   email: string;
-  provider?: "email" | "google";
+  provider?: "email" | "google" | "apple" | "demo";
+  appleUserId?: string;
   studentId?: string;
   instructorLicenceNo?: string;
   knowledgeLevel?: KnowledgeLevel;
@@ -582,6 +583,7 @@ export interface LocalDriveReadyState {
 }
 
 const STORAGE_KEY = "driveready_au_state_v1";
+const SAMPLE_BACKUP_KEY = "driveready_au_sample_backup_v1";
 
 function getTodayDateKey(): string {
   const now = new Date();
@@ -1901,12 +1903,57 @@ export const driveReadyRepo = {
 
   logout(): LocalDriveReadyState {
     const current = readLocalState();
+    if (current.authUser?.provider === "demo" && typeof window !== "undefined") {
+      const saved = window.localStorage.getItem(SAMPLE_BACKUP_KEY);
+      window.localStorage.removeItem(SAMPLE_BACKUP_KEY);
+      if (saved) {
+        const restored = JSON.parse(saved) as LocalDriveReadyState;
+        restored.authUser = null;
+        writeLocalState(restored);
+        return restored;
+      }
+    }
     const updated: LocalDriveReadyState = {
       ...current,
       authUser: null,
     };
     writeLocalState(updated);
     return updated;
+  },
+
+  clearAccountData(): void {
+    if (typeof window === "undefined") return;
+    if (readLocalState().authUser?.provider === "demo") {
+      const saved = window.localStorage.getItem(SAMPLE_BACKUP_KEY);
+      window.localStorage.removeItem(SAMPLE_BACKUP_KEY);
+      if (saved) {
+        const restored = JSON.parse(saved) as LocalDriveReadyState;
+        restored.authUser = null;
+        writeLocalState(restored);
+        return;
+      }
+    }
+    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(SAMPLE_BACKUP_KEY);
+    window.sessionStorage.clear();
+    window.dispatchEvent(new Event("driveready-state-change"));
+  },
+
+  openSampleAccount(role: UserRole): void {
+    if (typeof window === "undefined") return;
+    const existing = readLocalState();
+    if (existing.authUser?.provider !== "demo") {
+      window.localStorage.setItem(SAMPLE_BACKUP_KEY, JSON.stringify({ ...existing, authUser: null }));
+    }
+    // A separate, clearly labelled sample workspace contains no cloud identity.
+    const sample = JSON.parse(JSON.stringify(DEFAULT_LOCAL_STATE)) as LocalDriveReadyState;
+    const account = SEED_ACCOUNTS.find((item) => item.role === role)!;
+    sample.authUser = {
+      role, name: `${role === "trainer" ? "Trainer" : "Learner"} sample`,
+      email: account.email, provider: "demo", studentId: account.studentId,
+      loggedInAt: new Date().toISOString(),
+    };
+    writeLocalState(sample);
   },
 
   saveStudyPlan(plan: AiStudyPlan): LocalDriveReadyState {
@@ -2502,6 +2549,8 @@ export const driveReadyRepo = {
   },
 
   loginOrSignUpWithGoogle(input: {
+    provider?: "google" | "apple";
+    appleUserId?: string;
     role?: UserRole;
     name: string;
     email: string;
@@ -2574,7 +2623,8 @@ export const driveReadyRepo = {
       role: resolvedRole,
       name: existingAcc?.name ?? cleanName,
       email: cleanEmail,
-      provider: "google",
+      provider: input.provider ?? "google",
+      appleUserId: input.appleUserId,
       studentId: linkedStudentId,
       instructorLicenceNo:
         existingAcc?.instructorLicenceNo ??

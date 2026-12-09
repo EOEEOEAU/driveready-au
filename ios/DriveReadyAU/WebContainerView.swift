@@ -41,6 +41,12 @@ struct WebContainerView: UIViewRepresentable {
         context.coordinator.appleAuth.onAuthenticated = { [weak coordinator = context.coordinator] userId, name, email in
             coordinator?.pushAppleSignInToWeb(userId: userId, name: name, email: email)
         }
+        context.coordinator.appleAuth.onDeletionAuthorized = { [weak coordinator = context.coordinator] userId, code in
+            coordinator?.pushDeletionResult(["userId": userId, "authorizationCode": code])
+        }
+        context.coordinator.appleAuth.onError = { [weak coordinator = context.coordinator] message in
+            coordinator?.pushDeletionResult(["error": message])
+        }
 
         webView.load(URLRequest(url: url))
         return webView
@@ -115,9 +121,18 @@ struct WebContainerView: UIViewRepresentable {
             _ userContentController: WKUserContentController,
             didReceive message: WKScriptMessage
         ) {
+            guard message.frameInfo.isMainFrame,
+                  message.frameInfo.securityOrigin.protocol == "https",
+                  message.frameInfo.securityOrigin.host == "drivereadyau.netlify.app" else { return }
             if message.name == "appleAuth" {
+                let body = message.body as? [String: Any]
                 Task { @MainActor in
-                    appleAuth.startSignIn()
+                    if body?["action"] as? String == "deleteAccount",
+                       let userId = body?["userId"] as? String {
+                        appleAuth.authorizeDeletion(userId: userId)
+                    } else {
+                        appleAuth.startSignIn()
+                    }
                 }
                 return
             }
@@ -160,6 +175,14 @@ struct WebContainerView: UIViewRepresentable {
             """
             DispatchQueue.main.async { [weak self] in
                 self?.webView?.evaluateJavaScript(js, completionHandler: nil)
+            }
+        }
+
+        func pushDeletionResult(_ payload: [String: String]) {
+            guard let data = try? JSONSerialization.data(withJSONObject: payload),
+                  let json = String(data: data, encoding: .utf8) else { return }
+            DispatchQueue.main.async { [weak self] in
+                self?.webView?.evaluateJavaScript("window.__drivereadyAccountDeletionCallback?.(\(json));", completionHandler: nil)
             }
         }
 
