@@ -45,3 +45,11 @@ App Store resubmission — 9 December 2026, 12:23 PM Australia/Perth
 - Production Netlify environment names confirmed no external AI provider or Supabase keys; reviewer notes describe fallback behaviour.
 - Listing copy updated from 2D to 3D and misleading “Official” practice exam/logbook wording removed.
 - Prior rejected review container a0bb5ea6-10c7-437d-86a3-33c8031b699a was cancelled after posting the response, so app build 6 could be combined with the subscription draft. The new combined submission above is active.
+
+12 December 2026 — subscription metadata rejection follow-up
+- Apple rejected build 6 for missing product-page EULA link (3.1.2) and asked for confirmation of intended US subscription prices (3.0).
+- Saved functional Apple Standard EULA URL in App Description: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+- Also added product-page Privacy Policy URL: https://drivereadyau.netlify.app/privacy
+- Checked localization menu: English (Australia) is the only active localization.
+- Applied Update Review; combined six-item submission is ready for resubmission. No new binary required for the reported metadata issues.
+- Requested owner confirmation of US$5.99/month, US$14.99/3 months, US$19.99/month and US$49.99/month for the four named plans. Confirmation is pending; no prices changed and no price confirmation response sent to Apple yet. No resubmission made yet.
