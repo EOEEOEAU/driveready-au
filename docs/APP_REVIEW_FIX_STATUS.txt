@@ -53,3 +53,10 @@ App Store resubmission — 9 December 2026, 12:23 PM Australia/Perth
 - Checked localization menu: English (Australia) is the only active localization.
 - Applied Update Review; combined six-item submission is ready for resubmission. No new binary required for the reported metadata issues.
 - Requested owner confirmation of US$5.99/month, US$14.99/3 months, US$19.99/month and US$49.99/month for the four named plans. Confirmation is pending; no prices changed and no price confirmation response sent to Apple yet. No resubmission made yet.
+
+12 December 2026, 12:11 PM Australia/Perth — resubmitted after price confirmation
+- Owner explicitly confirmed all four USD prices in chat.
+- Posted reply to Apple confirming Student Monthly Pro USD 5.99/month, Test-Ready Pass USD 14.99/3 months, Solo Instructor Pro USD 19.99/month and Driving School Team USD 49.99/month, plus the saved EULA and privacy links.
+- Resubmitted existing combined submission 013f8493-6049-4276-a69b-44c48748720b with native 1.0.0 build 6.
+- Verified app, four subscriptions and subscription group all show Waiting for Review. Apple submission date updated to 12 December 2026 at 12:11 PM.
+- No subscription prices were changed. No new binary was uploaded for these metadata corrections.
